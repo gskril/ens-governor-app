@@ -1,19 +1,24 @@
-import { replaceBigInts } from '@ponder/utils'
+import { replaceBigInts } from 'evm-indexer'
 import { Hono } from 'hono'
-import { graphql } from 'ponder'
-import { db } from 'ponder:api'
-import schema from 'ponder:schema'
 
+import { indexer } from '../../indexer.config'
 import { getPropQuorumReached } from '../utils'
 import { getPropStatus } from '../utils'
 
 const app = new Hono()
 
-app.use('/', graphql({ db, schema }))
-app.use('/graphql', graphql({ db, schema }))
+app.get('/health', (c) => c.text('', 200))
+
+app.get('/ready', (c) =>
+  indexer.isReady()
+    ? c.text('', 200)
+    : c.text('Historical indexing is not complete.', 503)
+)
+
+app.get('/status', (c) => c.json(indexer.status()))
 
 app.get('/proposals', async (c) => {
-  const props = await db.query.proposal.findMany({
+  const props = await indexer.db.query.proposal.findMany({
     limit: 50,
     orderBy: (table, { desc }) => [desc(table.createdAtBlock)],
   })
@@ -33,7 +38,7 @@ app.get('/proposals', async (c) => {
 
 app.get('/proposals/:proposalId', async (c) => {
   const proposalId = c.req.param('proposalId')
-  const prop = await db.query.proposal.findFirst({
+  const prop = await indexer.db.query.proposal.findFirst({
     where: (cols, { eq }) => eq(cols.id, BigInt(proposalId)),
     with: {
       votes: {

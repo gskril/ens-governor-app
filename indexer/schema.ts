@@ -1,4 +1,4 @@
-import { onchainTable, relations } from 'ponder'
+import { onchainTable, relations } from 'evm-indexer'
 
 export const proposal = onchainTable('proposal', (t) => ({
   id: t.bigint().primaryKey(),

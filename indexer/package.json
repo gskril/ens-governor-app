@@ -4,24 +4,26 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "ponder dev",
-    "start": "ponder start",
-    "codegen": "ponder codegen",
+    "dev": "tsx watch --env-file-if-exists=.env --env-file-if-exists=.env.local src/index.ts",
+    "start": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local src/index.ts",
+    "snapshot": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local src/snapshot.ts",
     "lint": "eslint .",
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@ponder/utils": "^0.2.7",
+    "@hono/node-server": "^1.19.18",
+    "evm-indexer": "git+ssh://git@github.com/gskril/evm-indexer.git#650643d75ed4452754eff507cdb38bbc8666a255",
     "hono": "4.13.16",
     "marked": "^15.0.3",
-    "ponder": "^0.16.2",
+    "tsx": "^4.20.6",
     "viem": "^2.55.19"
   },
   "devDependencies": {
     "@trivago/prettier-plugin-sort-imports": "^5.2.0",
     "@types/node": "^20.9.0",
+    "@typescript-eslint/eslint-plugin": "^6.21.0",
+    "@typescript-eslint/parser": "^6.21.0",
     "eslint": "^8.53.0",
-    "eslint-config-ponder": "^0.7.17",
     "prettier": "^3.4.2",
     "typescript": "^5.2.2"
   },

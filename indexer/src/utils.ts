@@ -1,6 +1,6 @@
 import { Tokens, marked } from 'marked'
 
-import { proposal } from '../ponder.schema'
+import { proposal } from '../schema'
 import { Status } from './types'
 
 function getFirstHeadingToken(description: string) {

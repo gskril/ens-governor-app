@@ -1,6 +1,6 @@
 import { Hex } from 'viem'
 
-import { proposal, voteCastEvent } from '../ponder.schema'
+import { proposal, voteCastEvent } from '../schema'
 
 export type Status =
   | 'pending'
