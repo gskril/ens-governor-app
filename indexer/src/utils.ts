@@ -1,6 +1,6 @@
 import { type Tokens, marked } from 'marked'
 
-import type { ProposalRow, ReplaceBigInts, Status } from './types'
+import type { ProposalSummaryRow, ReplaceBigInts, Status } from './types'
 
 function getFirstHeadingToken(description: string) {
   const tokens = marked.lexer(description)
@@ -20,7 +20,7 @@ export function removeTitle(description: string) {
 }
 
 // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/governance/Governor.sol#L138
-export function getPropStatus(prop: ProposalRow): Status {
+export function getPropStatus(prop: ProposalSummaryRow): Status {
   const now = BigInt(Math.floor(Date.now() / 1000))
 
   if (prop.executedAtTimestamp) return 'executed'
@@ -37,7 +37,7 @@ export function getPropStatus(prop: ProposalRow): Status {
 }
 
 // ENS counts for and abstain votes towards quorum
-export function getPropQuorumReached(prop: ProposalRow) {
+export function getPropQuorumReached(prop: ProposalSummaryRow) {
   return prop.forVotes + prop.abstainVotes >= prop.quorum
 }
 

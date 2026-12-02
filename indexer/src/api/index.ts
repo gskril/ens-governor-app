@@ -1,8 +1,19 @@
 import { Hono } from 'hono'
 
 import { indexer } from '../indexer'
-import type { EnhancedProposal, EnhancedProposalWithVotes } from '../types'
+import { schema } from '../schema'
+import {
+  type EnhancedProposalSummary,
+  type EnhancedProposalWithVotes,
+  PROPOSAL_DETAIL_COLUMNS,
+  type ProposalSummaryRow,
+} from '../types'
 import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
+
+/** Every proposal column except the detail-only ones. */
+const proposalSummaryColumns = Object.keys(schema.proposal.columns).filter(
+  (c) => !(PROPOSAL_DETAIL_COLUMNS as readonly string[]).includes(c)
+) as (keyof ProposalSummaryRow)[]
 
 export const app = new Hono()
 
@@ -22,13 +33,13 @@ app.use('*', async (c, next) => {
 app.get('/proposals', async (c) => {
   const props = await indexer.db
     .selectFrom('proposal')
-    .selectAll()
+    .select(proposalSummaryColumns)
     .orderBy('createdAtBlock', 'desc')
     .orderBy('id', 'desc')
     .limit(50)
     .execute()
 
-  const body: EnhancedProposal[] = props.map((prop) =>
+  const body: EnhancedProposalSummary[] = props.map((prop) =>
     toJson({
       status: getPropStatus(prop),
       quorumReached: getPropQuorumReached(prop),
