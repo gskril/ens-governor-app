@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { EnhancedProposal } from 'indexer/types'
+import { EnhancedProposalSummary } from 'indexer/types'
 
 export function useProposals() {
   return useQuery({
@@ -20,7 +20,7 @@ export async function getProposals() {
 
     const json = await response.json()
     // The indexer can return an error object instead of a list while it's down
-    return Array.isArray(json) ? (json as EnhancedProposal[]) : []
+    return Array.isArray(json) ? (json as EnhancedProposalSummary[]) : []
   } catch {
     return []
   }
