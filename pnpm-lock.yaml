@@ -125,8 +125,8 @@ importers:
   indexer:
     dependencies:
       '@gregskril/evm-indexer':
-        specifier: https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead
-        version: https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead(viem@2.55.19(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)(zod@3.25.76))
+        specifier: https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@4a3d9cd
+        version: https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@4a3d9cd(viem@2.55.19(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)(zod@3.25.76))
       hono:
         specifier: 4.13.16
         version: 4.13.16
@@ -261,8 +261,8 @@ packages:
   '@floating-ui/utils@0.2.9':
     resolution: {integrity: sha512-MDWhGtE+eHw5JW7lq4qhc5yRLS11ERl1c7Z6Xd0a58DozHES6EnNNwUWbMiG4J9Cgj053Bhk8zvlhFYKVhULwg==}
 
-  '@gregskril/evm-indexer@https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead':
-    resolution: {tarball: https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead}
+  '@gregskril/evm-indexer@https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@4a3d9cd':
+    resolution: {tarball: https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@4a3d9cd}
     version: 0.0.1
     peerDependencies:
       viem: ^2.40.0
@@ -3222,7 +3222,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.9': {}
 
-  '@gregskril/evm-indexer@https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@801eead(viem@2.55.19(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)(zod@3.25.76))':
+  '@gregskril/evm-indexer@https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@4a3d9cd(viem@2.55.19(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)(zod@3.25.76))':
     dependencies:
       bun-types: 1.4.5
       kysely: 0.29.9

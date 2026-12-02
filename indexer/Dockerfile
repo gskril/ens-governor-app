@@ -1,5 +1,5 @@
 # Build from the repository root: docker build -f indexer/Dockerfile .
-FROM oven/bun:1.3-slim AS bun
+FROM oven/bun:1.4-slim AS bun
 
 FROM node:22-slim
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun

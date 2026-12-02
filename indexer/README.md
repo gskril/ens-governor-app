@@ -20,7 +20,7 @@ Data endpoints return 503 until the first sync reaches the chain head.
 
 ## Local development
 
-Install [Bun](https://bun.sh) and install dependencies from the repository root:
+Install [Bun](https://bun.sh) 1.4 or later, then install dependencies from the repository root:
 
 ```bash
 pnpm install
