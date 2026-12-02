@@ -9,6 +9,9 @@ type PageProps = {
   params: Promise<{ id: string }>
 }
 
+// See app/page.tsx.
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata({ params }: PageProps) {
   const proposalId = (await params).id
   const proposal = await getProposal(proposalId)
