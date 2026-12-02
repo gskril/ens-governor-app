@@ -1,6 +1,6 @@
-import { Hex } from 'viem'
+import type { Row } from '@gregskril/evm-indexer/schema'
 
-import { proposal, voteCastEvent } from '../ponder.schema'
+import type { schema } from './schema'
 
 export type Status =
   | 'pending'
@@ -12,25 +12,25 @@ export type Status =
   | 'executed'
   | 'expired'
 
-type ReplaceBigInts<T> = T extends bigint
+/** JSON responses carry bigints as strings. */
+export type ReplaceBigInts<T> = T extends bigint
   ? string
-  : T extends Array<infer U>
-    ? Array<ReplaceBigInts<U>>
+  : T extends readonly (infer U)[]
+    ? ReplaceBigInts<U>[]
     : T extends object
       ? { [K in keyof T]: ReplaceBigInts<T[K]> }
       : T
 
-export type EnhancedProposal = ReplaceBigInts<typeof proposal.$inferSelect> & {
+export type ProposalRow = Row<typeof schema.proposal>
+export type VoteRow = Row<typeof schema.vote>
+
+/** An item of `GET /proposals` */
+export type EnhancedProposal = ReplaceBigInts<ProposalRow> & {
   status: Status
   quorumReached: boolean
-
-  // Correct unknown types
-  values: string[]
-  targets: Hex[]
-  signatures: Hex[]
-  calldatas: Hex[]
 }
 
+/** `GET /proposals/:id`, with votes sorted by weight */
 export type EnhancedProposalWithVotes = EnhancedProposal & {
-  votes: ReplaceBigInts<(typeof voteCastEvent.$inferSelect)[]>
+  votes: ReplaceBigInts<VoteRow>[]
 }

@@ -13,6 +13,5 @@ yarn-error.log*
 # Env files
 .env*.local
 
-# Ponder
-/generated/
-/.ponder/
+# Local SQLite database
+/indexer.db*

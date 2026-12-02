@@ -1,64 +1,76 @@
-import { replaceBigInts } from '@ponder/utils'
 import { Hono } from 'hono'
-import { graphql } from 'ponder'
-import { db } from 'ponder:api'
-import schema from 'ponder:schema'
 
-import { getPropQuorumReached } from '../utils'
-import { getPropStatus } from '../utils'
+import { indexer } from '../indexer'
+import type { EnhancedProposal, EnhancedProposalWithVotes } from '../types'
+import { getPropQuorumReached, getPropStatus, toJson } from '../utils'
 
-const app = new Hono()
+export const app = new Hono()
 
-app.use('/', graphql({ db, schema }))
-app.use('/graphql', graphql({ db, schema }))
+// /health, /ready and /status come from the indexer.
+for (const path of ['/health', '/ready', '/status']) {
+  app.get(path, async (c) => (await indexer.fetch(c.req.raw))!)
+}
+
+// The views exist once the first build has caught up to the chain head.
+app.use('*', async (c, next) => {
+  if (!indexer.status().liveBuild) {
+    return c.json({ error: 'Indexer is still syncing' }, 503)
+  }
+  await next()
+})
 
 app.get('/proposals', async (c) => {
-  const props = await db.query.proposal.findMany({
-    limit: 50,
-    orderBy: (table, { desc }) => [desc(table.createdAtBlock)],
-  })
+  const props = await indexer.db
+    .selectFrom('proposal')
+    .selectAll()
+    .orderBy('createdAtBlock', 'desc')
+    .orderBy('id', 'desc')
+    .limit(50)
+    .execute()
 
-  if (!props) {
-    return c.json({ error: 'Proposals not found' }, 404)
-  }
+  const body: EnhancedProposal[] = props.map((prop) =>
+    toJson({
+      status: getPropStatus(prop),
+      quorumReached: getPropQuorumReached(prop),
+      ...prop,
+    })
+  )
 
-  const propsWithStatus = props.map((prop) => {
-    const status = getPropStatus(prop)
-    const quorumReached = getPropQuorumReached(prop)
-    return { status, quorumReached, ...prop }
-  })
-
-  return c.json(replaceBigInts(propsWithStatus, (v) => String(v)))
+  return c.json(body)
 })
 
 app.get('/proposals/:proposalId', async (c) => {
-  const proposalId = c.req.param('proposalId')
-  const prop = await db.query.proposal.findFirst({
-    where: (cols, { eq }) => eq(cols.id, BigInt(proposalId)),
-    with: {
-      votes: {
-        orderBy: (cols, { desc }) => [desc(cols.weight)],
-      },
-    },
-  })
+  let proposalId: bigint
+  try {
+    proposalId = BigInt(c.req.param('proposalId'))
+  } catch {
+    return c.json({ error: 'Invalid proposal id' }, 400)
+  }
+
+  const prop = await indexer.db
+    .selectFrom('proposal')
+    .selectAll()
+    .where('id', '=', proposalId)
+    .executeTakeFirst()
 
   if (!prop) {
     return c.json({ error: 'Proposal not found' }, 404)
   }
 
-  const status = getPropStatus(prop)
-  const quorumReached = getPropQuorumReached(prop)
+  const votes = await indexer.db
+    .selectFrom('vote')
+    .selectAll()
+    .where('proposalId', '=', proposalId)
+    .orderBy('weight', 'desc')
+    .orderBy('id')
+    .execute()
 
-  const enhancedProposal = replaceBigInts(
-    {
-      status,
-      quorumReached,
-      ...prop,
-    },
-    (v) => String(v)
-  )
+  const body: EnhancedProposalWithVotes = toJson({
+    status: getPropStatus(prop),
+    quorumReached: getPropQuorumReached(prop),
+    ...prop,
+    votes,
+  })
 
-  return c.json(enhancedProposal)
+  return c.json(body)
 })
-
-export default app

@@ -1,32 +1,52 @@
 # Indexer
 
-This is a [Ponder](https://ponder.sh) project that indexes events from the [governor.ensdao.eth](https://etherscan.io/address/0x323A76393544d5ecca80cd6ef2A560C6a395b7E3) smart contract.
+Indexes the [governor.ensdao.eth](https://etherscan.io/address/0x323A76393544d5ecca80cd6ef2A560C6a395b7E3) contract and serves the API the app reads. Built on [evm-indexer](https://github.com/gskril/evm-indexer) and runs on [Bun](https://bun.sh).
 
 ## Endpoints
 
-- `/` - GraphQL playground
-- `/proposals` - List of the 50 latest DAO proposals
-- `/proposals/:id` - Details for a specific proposal, including all votes
+- `/proposals`: the 50 latest DAO proposals, newest first
+- `/proposals/:id`: one proposal, with all of its votes sorted by weight
+- `/health`, `/ready`, `/status`: indexer health. `/ready` returns 200 once the data has caught up to the chain head; `/status` shows per-chain progress.
+
+Data endpoints return 503 until the first sync reaches the chain head.
+
+## Layout
+
+- `src/schema.ts`: tables. The response types in `src/types.ts` derive from it; the app imports them as `indexer/types`.
+- `src/indexer.ts`: chain, database and contract config
+- `src/Governor.ts`: event handlers
+- `src/api/index.ts`: HTTP routes (Hono), reading the tables through a typed Kysely instance (`indexer.db`)
+- `contracts/`: the governor's address and ABI, also used by the app
 
 ## Local development
 
-Clone this repo and install dependencies from the root directory:
+Install [Bun](https://bun.sh) and install dependencies from the repository root:
 
 ```bash
 pnpm install
-```
-
-Navigate to the `indexer` directory and set up your environment variables:
-
-```bash
 cd indexer
 cp .env.example .env.local
-```
-
-Run the dev server:
-
-```bash
 pnpm dev
 ```
 
-Open [http://localhost:42069](http://localhost:42069) in your browser and navigate to one of the endpoints listed above.
+Bun loads `.env.local` automatically. Without `DATABASE_URL`, data goes to a SQLite file (`indexer.db`). A full sync from the governor's deploy block takes about a minute on Alchemy.
+
+Open [http://localhost:42069/proposals](http://localhost:42069/proposals). Point the app at it with `NEXT_PUBLIC_INDEXER_URL=http://localhost:42069`.
+
+## Deploying (Railway)
+
+The service is defined in [`railway.json`](./railway.json) and builds with [`Dockerfile`](./Dockerfile) (Node for `pnpm install`, Bun to run).
+
+1. Create a service from this repository. Keep the root directory at the repository root (the build needs the workspace lockfile) and set the config file path to `/indexer/railway.json`.
+2. Add a Postgres service and set the variables below. Don't attach a volume: Railway doesn't overlap deploys of a service with a volume.
+3. The healthcheck is `/ready` with a 30 minute timeout, which covers the initial backfill. Each new deploy builds its own tables while the previous one keeps serving, then takes over the views once it has caught up; `overlapSeconds` keeps the old one up through the switch.
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `MAINNET_RPC_URL` | Mainnet archive RPC (required) |
+| `MAINNET_RPC_URL_FALLBACK` | Second archive RPC (optional) |
+| `MAINNET_WS_URL` | Mainnet websocket RPC (optional) |
+| `DATABASE_SCHEMA` | Postgres schema (optional, default `ens_governor`) |
+
+A deploy with changed handlers or schema reindexes into new tables from the raw-log cache, without refetching logs. Bump `version` in `src/indexer.ts` when only `src/utils.ts` or the ABI change: the build id can't see imported helpers.

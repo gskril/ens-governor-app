@@ -12,7 +12,7 @@ export function useProposals() {
 
 export async function getProposals() {
   const path = '/proposals'
-  const url = new URL(path, process.env.NEXT_PUBLIC_PONDER_URL).toString()
+  const url = new URL(path, process.env.NEXT_PUBLIC_INDEXER_URL).toString()
 
   try {
     const response = await fetch(url, { next: { revalidate: 10 } })

@@ -16,11 +16,12 @@
     "module": "ESNext",
     "noEmit": true,
     "lib": ["ES2022"],
+    "types": ["bun"],
     "target": "ES2022",
 
     // Skip type checking for node modules
     "skipLibCheck": true
   },
-  "include": ["./**/*.ts"],
+  "include": ["./src/**/*.ts", "./contracts/**/*.ts"],
   "exclude": ["node_modules"]
 }
