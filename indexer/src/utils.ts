@@ -1,7 +1,6 @@
-import { Tokens, marked } from 'marked'
+import { type Tokens, marked } from 'marked'
 
-import { proposal } from '../ponder.schema'
-import { Status } from './types'
+import type { ProposalRow, ReplaceBigInts, Status } from './types'
 
 function getFirstHeadingToken(description: string) {
   const tokens = marked.lexer(description)
@@ -21,14 +20,14 @@ export function removeTitle(description: string) {
 }
 
 // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/governance/Governor.sol#L138
-export function getPropStatus(prop: typeof proposal.$inferSelect): Status {
-  const currentTimestamp = new Date().getTime() / 1000
+export function getPropStatus(prop: ProposalRow): Status {
+  const now = BigInt(Math.floor(Date.now() / 1000))
 
   if (prop.executedAtTimestamp) return 'executed'
   if (prop.canceledAtTimestamp) return 'canceled'
   if (prop.queuedAtTimestamp) return 'queued'
-  if (prop.startTimestamp > currentTimestamp) return 'pending'
-  if (prop.endTimestamp >= currentTimestamp) return 'active'
+  if (prop.startTimestamp > now) return 'pending'
+  if (prop.endTimestamp >= now) return 'active'
 
   const quorumReached = getPropQuorumReached(prop)
   const positiveVote = prop.forVotes > prop.againstVotes
@@ -37,7 +36,14 @@ export function getPropStatus(prop: typeof proposal.$inferSelect): Status {
   return 'defeated'
 }
 
-export function getPropQuorumReached(prop: typeof proposal.$inferSelect) {
-  const quorumVotes = prop.forVotes + prop.abstainVotes
-  return quorumVotes >= prop.quorum
+// ENS counts for and abstain votes towards quorum
+export function getPropQuorumReached(prop: ProposalRow) {
+  return prop.forVotes + prop.abstainVotes >= prop.quorum
+}
+
+/** Converts bigints to strings for JSON responses. */
+export function toJson<T>(value: T): ReplaceBigInts<T> {
+  return JSON.parse(
+    JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? String(v) : v))
+  )
 }

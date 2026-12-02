@@ -1,160 +1,97 @@
-import { replaceBigInts } from '@ponder/utils'
-import { ponder } from 'ponder:registry'
-import { keccak256, toHex } from 'viem/utils'
+import { type Hex, keccak256, toHex } from 'viem'
 
-import {
-  proposal,
-  proposalCanceledEvent,
-  proposalCreatedEvent,
-  proposalExecutedEvent,
-  proposalQueuedEvent,
-  quorumNumeratorUpdatedEvent,
-  timelockChangeEvent,
-  voteCastEvent,
-} from '../ponder.schema'
+import { GovernorContract } from '../contracts'
+import { indexer } from './indexer'
 import { getTitle, removeTitle } from './utils'
 
-ponder.on('Governor:ProposalCanceled', async ({ event, context }) => {
-  await context.db.insert(proposalCanceledEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-  })
+// Mainnet block time, used to turn the voting delay and period (in blocks) into timestamps
+const BLOCK_TIME = 12n
 
-  await context.db.update(proposal, { id: event.args.proposalId }).set({
-    canceledAtTimestamp: event.block.timestamp,
-  })
-})
+indexer.on('Governor:ProposalCreated', async ({ event, db, client }) => {
+  const { args, block } = event
 
-ponder.on('Governor:ProposalCreated', async ({ event, context }) => {
-  await context.db.insert(proposalCreatedEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-    values: replaceBigInts(event.args.values, (v) => String(v)),
-  })
-
-  // Delay, in blocks, between the proposal is created and the vote starts
-  const votingDelay = await context.client.readContract({
-    ...context.contracts.Governor,
-    functionName: 'votingDelay',
-  })
-
-  // Delay, in blocks, between the vote start and vote ends
-  const votingPeriod = await context.client.readContract({
-    ...context.contracts.Governor,
-    functionName: 'votingPeriod',
-  })
-
-  // Minimum number of cast voted required for a proposal to be successful
-  const quorum = await context.client.readContract({
-    ...context.contracts.Governor,
+  // Minimum number of for + abstain votes required for the proposal to pass
+  const quorum = await client.readContract({
+    abi: GovernorContract.abi,
+    address: GovernorContract.address,
     functionName: 'quorum',
-    args: [event.block.number - 1n],
+    args: [block.number - 1n],
   })
 
-  // Assume 12 second block time
-  const blockTime = 12
-  const startTimestamp = Math.floor(
-    Number(event.block.timestamp) + Number(votingDelay) * blockTime
-  )
-  const endTimestamp = Math.floor(
-    startTimestamp + Number(votingPeriod) * blockTime
-  )
+  // startBlock = creation block + votingDelay, endBlock = startBlock + votingPeriod
+  const startTimestamp =
+    block.timestamp + (args.startBlock - block.number) * BLOCK_TIME
+  const endTimestamp =
+    startTimestamp + (args.endBlock - args.startBlock) * BLOCK_TIME
 
-  await context.db.insert(proposal).values({
-    ...event.args,
-    id: event.args.proposalId,
-    title: getTitle(event.args.description),
-    createdAtBlock: event.block.number,
-    createdAtTimestamp: event.block.timestamp,
-    startTimestamp: BigInt(startTimestamp),
-    endTimestamp: BigInt(endTimestamp),
+  await db.insert('proposal', {
+    id: args.proposalId,
+    title: getTitle(args.description),
+    description: removeTitle(args.description),
+    descriptionHash: keccak256(toHex(args.description)),
+    proposer: args.proposer,
+    targets: args.targets.map((target) => target.toLowerCase() as Hex),
+    values: args.values.map(String),
+    signatures: args.signatures,
+    calldatas: args.calldatas,
+    startBlock: args.startBlock,
+    createdAtBlock: block.number,
+    createdAtTimestamp: block.timestamp,
+    startTimestamp,
+    endTimestamp,
     quorum,
     forVotes: 0n,
     againstVotes: 0n,
     abstainVotes: 0n,
-    createTransaction: event.transaction.hash,
-    descriptionHash: keccak256(toHex(event.args.description)),
-
-    // Format raw args
-    values: replaceBigInts(event.args.values, (v) => String(v)),
-    description: removeTitle(event.args.description),
   })
 })
 
-ponder.on('Governor:ProposalExecuted', async ({ event, context }) => {
-  await context.db.insert(proposalExecutedEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-    transaction: event.transaction.hash,
-  })
-
-  await context.db.update(proposal, { id: event.args.proposalId }).set({
-    executedAtTimestamp: event.block.timestamp,
-    executeTransaction: event.transaction.hash,
-  })
+indexer.on('Governor:ProposalCanceled', async ({ event, db }) => {
+  await db.update(
+    'proposal',
+    { id: event.args.proposalId },
+    { canceledAtTimestamp: event.block.timestamp }
+  )
 })
 
-ponder.on('Governor:ProposalQueued', async ({ event, context }) => {
-  await context.db.insert(proposalQueuedEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-  })
-
-  await context.db.update(proposal, { id: event.args.proposalId }).set({
-    queuedAtTimestamp: event.block.timestamp,
-  })
+indexer.on('Governor:ProposalQueued', async ({ event, db }) => {
+  await db.update(
+    'proposal',
+    { id: event.args.proposalId },
+    { queuedAtTimestamp: event.block.timestamp }
+  )
 })
 
-ponder.on('Governor:QuorumNumeratorUpdated', async ({ event, context }) => {
-  await context.db.insert(quorumNumeratorUpdatedEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-  })
+indexer.on('Governor:ProposalExecuted', async ({ event, db }) => {
+  await db.update(
+    'proposal',
+    { id: event.args.proposalId },
+    { executedAtTimestamp: event.block.timestamp }
+  )
 })
 
-ponder.on('Governor:TimelockChange', async ({ event, context }) => {
-  await context.db.insert(timelockChangeEvent).values({
-    ...event.args,
+const tallyColumn = {
+  0: 'againstVotes',
+  1: 'forVotes',
+  2: 'abstainVotes',
+} as const
+
+indexer.on('Governor:VoteCast', async ({ event, db }) => {
+  const { voter, proposalId, support, weight, reason } = event.args
+
+  await db.insert('vote', {
     id: event.id,
-    timestamp: event.block.timestamp,
-  })
-})
-
-ponder.on('Governor:VoteCast', async ({ event, context }) => {
-  // 0 = for, 1 = against, 2 = abstain
-  await context.db.insert(voteCastEvent).values({
-    ...event.args,
-    id: event.id,
-    timestamp: event.block.timestamp,
-    transaction: event.transaction.hash,
+    proposalId,
+    voter,
+    support,
+    weight,
+    reason,
   })
 
-  if (event.args.support === 0) {
-    await context.db
-      .update(proposal, { id: event.args.proposalId })
-      .set((row) => ({
-        againstVotes: row.againstVotes + event.args.weight,
-      }))
-  }
-
-  if (event.args.support === 1) {
-    await context.db
-      .update(proposal, { id: event.args.proposalId })
-      .set((row) => ({
-        forVotes: row.forVotes + event.args.weight,
-      }))
-  }
-
-  if (event.args.support === 2) {
-    await context.db
-      .update(proposal, { id: event.args.proposalId })
-      .set((row) => ({
-        abstainVotes: row.abstainVotes + event.args.weight,
-      }))
+  const column = tallyColumn[support as keyof typeof tallyColumn]
+  if (column) {
+    await db.update('proposal', { id: proposalId }, (row) => ({
+      [column]: row[column] + weight,
+    }))
   }
 })
