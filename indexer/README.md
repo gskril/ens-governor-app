@@ -35,11 +35,11 @@ Open [http://localhost:42069/proposals](http://localhost:42069/proposals). Point
 
 ## Deploying (Railway)
 
-The service is defined in [`railway.json`](./railway.json) and builds with [`Dockerfile`](./Dockerfile) (Node for `pnpm install`, Bun to run).
+The service builds with [`Dockerfile`](./Dockerfile) (Node for `pnpm install`, Bun to run). Its settings live on the Railway service:
 
-1. Create a service from this repository. Keep the root directory at the repository root (the build needs the workspace lockfile) and set the config file path to `/indexer/railway.json`.
+1. Create a service from this repository. Keep the root directory at the repository root (the build needs the workspace lockfile) and set the Dockerfile path to `indexer/Dockerfile`. Watch paths: `indexer/**`, `package.json`, `pnpm-lock.yaml`.
 2. Add a Postgres service and set the variables below. Don't attach a volume: Railway doesn't overlap deploys of a service with a volume.
-3. The healthcheck is `/ready` with a 30 minute timeout, which covers the initial backfill. Each new deploy builds its own tables while the previous one keeps serving, then takes over the views once it has caught up; `overlapSeconds` keeps the old one up through the switch.
+3. Set the healthcheck to `/ready` with a 30 minute timeout, which covers the initial backfill. Set overlap to 60 s and draining to 30 s. Each new deploy builds its own tables while the previous one keeps serving, then takes over the views once it has caught up; the overlap keeps the old one up through the switch.
 
 | Variable | Value |
 |---|---|
