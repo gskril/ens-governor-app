@@ -20,8 +20,10 @@ import {
   getTotalVotes,
 } from '@/lib/utils'
 
-// Invalidate the cache when a request comes in, at most once every 10 seconds.
-export const revalidate = 10
+// Render on each request (the indexer fetch itself is cached for 10 seconds). Nothing is fetched at
+// build time, where Railway's private network isn't reachable, and a service waking from sleep
+// never serves a page left over from the build.
+export const dynamic = 'force-dynamic'
 
 export default async function Home() {
   const proposals = await getProposals()
