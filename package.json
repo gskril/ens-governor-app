@@ -8,7 +8,7 @@
   "packageManager": "pnpm@10.15.1",
   "pnpm": {
     "overrides": {
-      "ws": "8.21.3",
+      "ws": "8.23.0",
       "postcss": "8.5.28",
       "minimatch@9": "9.0.9"
     }
