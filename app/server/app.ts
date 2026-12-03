@@ -1,5 +1,4 @@
 import { Hono, type MiddlewareHandler } from 'hono'
-import { compress } from 'hono/compress'
 import type { EnhancedProposal, EnhancedProposalSummary } from 'indexer/types'
 
 import { renderHomeContent, renderProposalContent, summarize } from './content'
@@ -38,7 +37,6 @@ export function createApp({
   timeoutMs = 3000,
 }: Options) {
   const app = new Hono()
-  app.use(compress())
 
   /** The indexer's response, `null` for a 404, or `undefined` if it failed */
   async function fetchIndexer<T>(path: string): Promise<T | null | undefined> {
