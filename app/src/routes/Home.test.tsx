@@ -92,7 +92,7 @@ describe('home page', () => {
     )
 
     expect(
-      await screen.findByText("Couldn't refresh. Showing saved data.")
+      await screen.findByText("Couldn't refresh. This may be out of date.")
     ).toBeInTheDocument()
     expect(screen.getByText('Cached')).toBeInTheDocument()
 
@@ -100,7 +100,7 @@ describe('home page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() =>
       expect(
-        screen.queryByText("Couldn't refresh. Showing saved data.")
+        screen.queryByText("Couldn't refresh. This may be out of date.")
       ).not.toBeInTheDocument()
     )
   })

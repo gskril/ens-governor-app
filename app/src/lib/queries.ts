@@ -44,8 +44,6 @@ export function createQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: STALE_TIME_MS,
-        // Long enough for the persisted cache to be useful on the next visit
-        gcTime: 24 * 60 * 60 * 1000,
         retry: (failureCount, error) => {
           // Retrying won't make a proposal exist
           if (isIndexerError(error, 'not-found')) return false

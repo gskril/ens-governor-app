@@ -25,12 +25,6 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-  define: {
-    // Persisted query caches from an older build are thrown away
-    'import.meta.env.VITE_BUILD_ID': JSON.stringify(
-      process.env.RAILWAY_GIT_COMMIT_SHA ?? String(Date.now())
-    ),
-  },
   build: {
     rollupOptions: {
       output: {

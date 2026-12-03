@@ -104,7 +104,7 @@ export function ErrorState({
   )
 }
 
-/** Shown above data from the cache when refreshing it failed */
+/** Shown above already loaded data when refreshing it failed */
 export function RefreshError({
   onRetry,
   isRetrying,
@@ -117,7 +117,7 @@ export function RefreshError({
       role="status"
       className="flex items-center justify-end gap-2 text-sm text-zinc-500"
     >
-      <span>Couldn&apos;t refresh. Showing saved data.</span>
+      <span>Couldn&apos;t refresh. This may be out of date.</span>
       <Button
         variant="link"
         size="xs"
@@ -142,7 +142,7 @@ export function OfflineBanner() {
       className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-2 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white shadow-lg"
     >
       <WifiOff className="size-4" />
-      You&apos;re offline. Showing saved data.
+      You&apos;re offline. What you see may be out of date.
     </div>
   )
 }
