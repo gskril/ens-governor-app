@@ -8,6 +8,8 @@ type Options = {
   /** The built index.html */
   template: string
   indexerUrl: string
+  /** For `<link rel="preload">`, if different from `indexerUrl` */
+  publicIndexerUrl?: string
   serveStatic?: MiddlewareHandler
   fetch?: typeof fetch
   timeoutMs?: number
@@ -28,6 +30,7 @@ export const CACHE = {
 export function createApp({
   template,
   indexerUrl,
+  publicIndexerUrl = indexerUrl,
   serveStatic,
   fetch: fetchFn = fetch,
   timeoutMs = 3000,
@@ -47,7 +50,9 @@ export function createApp({
 
   /** `dataPath` is what the page will fetch from the indexer, to preload */
   function page(options: PageOptions, dataPath?: string) {
-    const preload = dataPath ? [new URL(dataPath, indexerUrl).toString()] : []
+    const preload = dataPath
+      ? [new URL(dataPath, publicIndexerUrl).toString()]
+      : []
     return renderPage(template, { preload, ...options })
   }
 

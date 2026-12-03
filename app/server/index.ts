@@ -5,12 +5,14 @@ import { createApp } from './app'
 
 const DIST = process.env.DIST_DIR ?? join(import.meta.dir, '../dist')
 
-const indexerUrl = process.env.VITE_INDEXER_URL
-if (!indexerUrl) throw new Error('Set VITE_INDEXER_URL')
+const publicIndexerUrl = process.env.VITE_INDEXER_URL
+if (!publicIndexerUrl) throw new Error('Set VITE_INDEXER_URL')
 
 const app = createApp({
   template: await Bun.file(join(DIST, 'index.html')).text(),
-  indexerUrl,
+  // Faster over Railway's private network, when it's set
+  indexerUrl: process.env.INDEXER_URL || publicIndexerUrl,
+  publicIndexerUrl,
   serveStatic: serveStatic({ root: DIST }),
 })
 

@@ -64,4 +64,5 @@ Railway builds and starts the app from [`Dockerfile`](./Dockerfile), so there ar
    - `VITE_INDEXER_URL`: the indexer's public URL
    - `VITE_ETH_RPC_URL`: a mainnet RPC URL
    - `VITE_WALLETCONNECT_ID`: a WalletConnect project id (optional)
+   - `INDEXER_URL`: the indexer's private URL, `http://${{indexer.RAILWAY_PRIVATE_DOMAIN}}:${{indexer.PORT}}` (optional, faster; needs `PORT` set on the indexer)
 3. Turn on the CDN (Settings → Edge).
