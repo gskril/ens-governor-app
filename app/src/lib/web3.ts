@@ -1,34 +1,59 @@
 // import { farcasterFrame } from '@farcaster/frame-wagmi-connector'
-import { getDefaultWallets } from '@rainbow-me/rainbowkit'
-import { createConfig, http } from 'wagmi'
+import { http } from 'viem'
+import { type CreateConnectorFn, createConfig } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
+import { coinbaseWallet, injected, walletConnect } from 'wagmi/connectors'
 
-const WALLETCONNECT_ID = process.env.NEXT_PUBLIC_WALLETCONNECT_ID
+const WALLETCONNECT_ID = import.meta.env.VITE_WALLETCONNECT_ID
 
-if (!WALLETCONNECT_ID) {
-  throw new Error('Missing NEXT_PUBLIC_WALLETCONNECT_ID')
+export const APP_NAME = 'ENS DAO Governance'
+
+/** Connector ids that aren't browser extensions, see `useWalletOptions` */
+export const WALLETCONNECT_CONNECTOR_ID = 'walletConnect'
+export const COINBASE_CONNECTOR_ID = 'coinbaseWalletSDK'
+/** The generic `window.ethereum` connector, for wallets without EIP-6963 */
+export const INJECTED_CONNECTOR_ID = 'injected'
+
+const connectors: CreateConnectorFn[] = [
+  // Browser wallets announce themselves through EIP-6963 and are added
+  // automatically. This catches the ones that don't, like in-app browsers.
+  injected(),
+  coinbaseWallet({
+    appName: APP_NAME,
+    appLogoUrl: 'https://dao.ens.gregskril.com/img/logo-square.svg',
+  }),
+]
+
+if (WALLETCONNECT_ID) {
+  connectors.push(
+    walletConnect({
+      projectId: WALLETCONNECT_ID,
+      metadata: {
+        name: APP_NAME,
+        description: 'View and participate in the governance of ENS DAO',
+        url: 'https://dao.ens.gregskril.com',
+        icons: ['https://dao.ens.gregskril.com/img/logo-square.svg'],
+      },
+    })
+  )
+} else {
+  console.warn('VITE_WALLETCONNECT_ID is not set, WalletConnect is disabled')
 }
 
-const { connectors } = getDefaultWallets({
-  appName: '',
-  projectId: WALLETCONNECT_ID,
-})
-
-const chains = [mainnet] as const
-
 export const wagmiConfig = createConfig({
-  chains,
-  // connectors: [...connectors, farcasterFrame()],
-  // createConfig calls setup() on every connector, which makes each
-  // WalletConnect-based wallet init its own WalletConnect Core. Skip that on the
-  // server, where wallets are never used and it only spams the logs.
-  connectors: typeof window === 'undefined' ? [] : [...connectors],
-  ssr: true,
+  chains: [mainnet],
+  connectors,
   transports: {
-    [mainnet.id]: http(process.env.NEXT_PUBLIC_ETH_RPC_URL, {
+    [mainnet.id]: http(import.meta.env.VITE_ETH_RPC_URL, {
       // Some RPC providers don't support batch requests
       // If you can enable it, you'll get improved performance on ENS lookups
       batch: false,
     }),
   },
 })
+
+declare module 'wagmi' {
+  interface Register {
+    config: typeof wagmiConfig
+  }
+}

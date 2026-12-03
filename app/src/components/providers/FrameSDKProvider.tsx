@@ -1,5 +1,3 @@
-'use client'
-
 import frameSDK, { type FrameContext } from '@farcaster/frame-sdk'
 import { createContext, useEffect, useState } from 'react'
 

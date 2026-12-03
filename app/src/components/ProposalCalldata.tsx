@@ -1,5 +1,3 @@
-'use client'
-
 import { EnhancedProposalWithVotes } from 'indexer/types'
 import { Loader2 } from 'lucide-react'
 import { Address, Hex, formatEther, isAddress } from 'viem'
