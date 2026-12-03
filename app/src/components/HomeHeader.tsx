@@ -1,7 +1,6 @@
 import { DiscourseIcon, XIcon } from '@/components/icons'
 import { IconWrapper } from '@/components/icons/IconWrapper'
 
-/** Also rendered by the server (server/content.tsx) */
 export function HomeHeader() {
   return (
     <div className="mb-8 mt-6">

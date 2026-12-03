@@ -17,8 +17,7 @@ const app = createApp({
   template: await Bun.file(join(DIST, 'index.html')).text(),
   indexerUrl,
   publicIndexerUrl,
-  // Uses the .br and .gz files written at build time (vite.config.ts)
-  serveStatic: serveStatic({ root: DIST, precompressed: true }),
+  serveStatic: serveStatic({ root: DIST }),
 })
 
 const server = Bun.serve({

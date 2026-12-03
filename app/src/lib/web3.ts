@@ -42,12 +42,7 @@ if (WALLETCONNECT_ID) {
 export const wagmiConfig = createConfig({
   chains: [mainnet],
   connectors,
-  // A proposal page looks up the ENS name of every voter, which can be
-  // hundreds of calls. Wagmi groups calls into Multicall3 calls, which works
-  // with any RPC provider (unlike JSON-RPC batching, below), but by default
-  // only fits about 4 lookups in each. This fits about 50, and waits a moment
-  // so the lookups from one render go out together: 13 requests instead of
-  // 238 for a proposal with 482 votes.
+  // Proposal pages look up every voter's ENS name. Fit more in each multicall.
   batch: {
     multicall: {
       batchSize: 16_384,

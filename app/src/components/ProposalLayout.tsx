@@ -1,9 +1,5 @@
-/*
- * The proposal page's layout. Also rendered by the server
- * (server/content.tsx), so the page doesn't move when the app takes over.
- * Anything that needs the wallet or the router is passed in, since the server
- * has neither.
- */
+// Shared with the server (server/content.tsx), so anything that needs the
+// wallet or router is passed in
 import type { EnhancedProposalSummary } from 'indexer/types'
 import { ArrowDown, ArrowLeft } from 'lucide-react'
 
@@ -24,7 +20,6 @@ import {
 export const BACK_LINK_CLASS =
   'flex w-fit items-center gap-2 font-semibold text-zinc-500'
 
-/** What goes inside the link back to the proposal list */
 export function BackLinkContent() {
   return (
     <>
@@ -52,13 +47,9 @@ export function ProposalNav({
 
 type LayoutProps = {
   summary: EnhancedProposalSummary
-  /** The proposer's ENS name, once it has loaded */
   proposerName?: string | null
-  /** Vote, queue or execute, for proposals where one of those is possible */
   actions?: React.ReactNode
-  /** The contents of the description card, i.e. its tabs */
   description: React.ReactNode
-  /** The list of votes under the totals */
   votes: React.ReactNode
 }
 

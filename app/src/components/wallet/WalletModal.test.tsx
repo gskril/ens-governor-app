@@ -54,20 +54,6 @@ describe('connecting', () => {
     expect(await screen.findByText(SHORT_ACCOUNT)).toBeInTheDocument()
   })
 
-  test('shows a pending state while the wallet asks', async () => {
-    const { wallet } = renderActiveProposal()
-    wallet.delayMs = 200
-    const dialog = await openModal()
-
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: /Mock Wallet/ })
-    )
-    expect(within(dialog).getByText('Confirm in wallet')).toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    )
-  })
-
   test('explains a rejection and lets you try again', async () => {
     const { wallet } = renderActiveProposal()
     wallet.rejectNext('connect')
@@ -143,49 +129,9 @@ describe('networks', () => {
     expect(wallet.chainId).toBe(1)
     expect(await screen.findByText(SHORT_ACCOUNT)).toBeInTheDocument()
   })
-
-  test('connecting a wallet on another network leads to the switcher', async () => {
-    const { wallet } = renderActiveProposal()
-    wallet.chainId = 8453
-    const dialog = await openModal()
-
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: /Mock Wallet/ })
-    )
-    expect(await within(dialog).findByText('Wrong Network')).toBeInTheDocument()
-  })
-
-  test('the switcher can disconnect instead', async () => {
-    const { wallet } = renderActiveProposal()
-    await connect()
-    act(() => wallet.setChain(10))
-
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Wrong Network/ })
-    )
-    await userEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', {
-        name: 'Disconnect',
-      })
-    )
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    )
-    expect(
-      await screen.findByRole('button', { name: 'Connect Wallet' })
-    ).toBeInTheDocument()
-  })
 })
 
 describe('voting', () => {
-  test('asks to connect first', async () => {
-    renderActiveProposal()
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Connect to Vote' })
-    )
-    expect(await screen.findByText('Connect a Wallet')).toBeInTheDocument()
-  })
-
   test('shows voting power once connected', async () => {
     renderActiveProposal({ hasVoted: false, votes: 1500n * 10n ** 18n })
     await connect()

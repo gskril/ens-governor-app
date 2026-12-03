@@ -1,20 +1,19 @@
 /**
- * Each page's content, written into `#root` so search engines and other
- * crawlers that don't run JavaScript can read it. It shows while the
- * JavaScript loads, then the app replaces it (`createRoot` clears the
- * element).
- *
- * It renders the app's own components with the same data, so the page looks
- * the same before and after and nothing moves when the app takes over.
+ * Each page's content for `#root`, rendered with the app's own components so
+ * crawlers can read it and the page looks the same once the app replaces it.
  */
-import type { EnhancedProposalSummary } from 'indexer/types'
-import type { Paragraph, Root, RootContent } from 'mdast'
+import type { EnhancedProposal, EnhancedProposalSummary } from 'indexer/types'
+import type { Root } from 'mdast'
 import { toString } from 'mdast-util-to-string'
 import { renderToString } from 'react-dom/server'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
+import {
+  ConnectToVoteButton,
+  ConnectWalletButton,
+} from '@/components/ConnectButtons'
 import { Footer } from '@/components/Footer'
 import { HomeHeader } from '@/components/HomeHeader'
 import {
@@ -27,38 +26,32 @@ import { ProposalMarkdown } from '@/components/ProposalMarkdown'
 import {
   PROPOSAL_TITLE_CLASS,
   ProposalRow,
-  ProposalTableHeader,
+  ProposalTable,
 } from '@/components/ProposalTable'
-import { Button } from '@/components/ui/button'
-import { Table, TableBody } from '@/components/ui/table'
 import { TabsContent } from '@/components/ui/tabs'
 
 export function renderHomeContent(proposals: EnhancedProposalSummary[]) {
-  // Same markup as src/routes/Home.tsx once the list has loaded
   return render(
     <div className="container">
       <HomeHeader />
 
       <div className="rounded-xl border shadow-custom-card">
-        <Table aria-busy={false}>
-          <ProposalTableHeader />
-          <TableBody>
-            {proposals.map((proposal) => (
-              <ProposalRow
-                key={proposal.id}
-                proposal={proposal}
-                title={
-                  <a
-                    href={`/proposal/${proposal.id}`}
-                    className={PROPOSAL_TITLE_CLASS}
-                  >
-                    {proposal.title}
-                  </a>
-                }
-              />
-            ))}
-          </TableBody>
-        </Table>
+        <ProposalTable>
+          {proposals.map((proposal) => (
+            <ProposalRow
+              key={proposal.id}
+              proposal={proposal}
+              title={
+                <a
+                  href={`/proposal/${proposal.id}`}
+                  className={PROPOSAL_TITLE_CLASS}
+                >
+                  {proposal.title}
+                </a>
+              }
+            />
+          ))}
+        </ProposalTable>
       </div>
 
       <Footer />
@@ -66,21 +59,8 @@ export function renderHomeContent(proposals: EnhancedProposalSummary[]) {
   )
 }
 
-/** The expensive part of a proposal page, which never changes */
-export function renderDescription(markdown: string) {
-  return render(<ProposalMarkdown>{markdown}</ProposalMarkdown>)
-}
-
-/**
- * Same markup as src/routes/Proposal.tsx for a visitor without a wallet
- * connected. ENS names and the list of votes need the app, so they fill in
- * once it starts, in places that don't move the rest of the page.
- */
-export function renderProposalContent(
-  proposal: EnhancedProposalSummary,
-  /** From renderDescription() */
-  descriptionHtml: string
-) {
+/** As a visitor without a wallet sees it. ENS names and votes load later. */
+export function renderProposalContent(proposal: EnhancedProposal) {
   return render(
     <div className="container">
       <ProposalNav
@@ -89,25 +69,16 @@ export function renderProposalContent(
             <BackLinkContent />
           </a>
         }
-        connectButton={
-          <Button className="rounded-full px-4">Connect Wallet</Button>
-        }
+        connectButton={<ConnectWalletButton />}
       />
 
       <ProposalLayout
         summary={proposal}
-        actions={
-          proposal.status === 'active' && (
-            <Button variant="primary" className="font-bold">
-              Connect to Vote
-            </Button>
-          )
-        }
+        actions={proposal.status === 'active' && <ConnectToVoteButton />}
         description={
-          <TabsContent
-            value="body"
-            dangerouslySetInnerHTML={{ __html: descriptionHtml }}
-          />
+          <TabsContent value="body">
+            <ProposalMarkdown>{proposal.description}</ProposalMarkdown>
+          </TabsContent>
         }
         votes={null}
       />
@@ -115,55 +86,25 @@ export function renderProposalContent(
   )
 }
 
+/** The first ~160 characters of a proposal's text, for its meta description */
+export function summarize(markdown: string) {
+  const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown) as Root
+  const text = tree.children
+    // Paragraphs, skipping the forum link most descriptions start with
+    .filter((node) => node.type === 'paragraph')
+    .filter((node) => node.children.some((child) => child.type !== 'link'))
+    .map((node) => toString(node, { includeHtml: false }))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  return text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text
+}
+
 /**
- * React separates adjacent pieces of text (`{votes}%`) with empty comments so
- * it can hydrate them. The app replaces this markup instead of hydrating it,
- * so they're left out. Text from proposals can't produce one, since React
- * escapes it.
+ * Without the empty comments React puts between pieces of text for
+ * hydration, which the app doesn't do.
  */
 function render(element: React.ReactElement) {
   return renderToString(element).replaceAll('<!-- -->', '')
-}
-
-/**
- * The opening text of a proposal, for its meta description. Skips headings,
- * tables and code, which make poor search snippets.
- */
-export function summarizeDescription(markdown: string, maxLength = 160) {
-  const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown) as Root
-
-  let text = ''
-  for (const node of tree.children) {
-    if (!isProse(node)) continue
-    // Keep list items apart, since toString() runs them together
-    const parts = node.type === 'list' ? node.children : [node]
-    const nodeText = parts
-      .map((part) => toString(part, { includeHtml: false }))
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-    if (!nodeText) continue
-    text = text ? `${text} ${nodeText}` : nodeText
-    if (text.length >= maxLength) break
-  }
-
-  if (text.length <= maxLength) return text || undefined
-
-  // Cut at a word boundary, leaving room for the ellipsis
-  const cut = text.slice(0, maxLength - 1)
-  const lastSpace = cut.lastIndexOf(' ')
-  return `${(lastSpace > maxLength / 2 ? cut.slice(0, lastSpace) : cut).replace(/[\s,.;:]+$/, '')}…`
-}
-
-function isProse(node: RootContent) {
-  if (node.type === 'paragraph') return !isLinkOnly(node)
-  return node.type === 'blockquote' || node.type === 'list'
-}
-
-/** Many descriptions open with a bare link to the forum thread */
-function isLinkOnly(paragraph: Paragraph) {
-  return paragraph.children.every(
-    (child) =>
-      child.type === 'link' || (child.type === 'text' && !child.value.trim())
-  )
 }

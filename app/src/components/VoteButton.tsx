@@ -10,6 +10,7 @@ import {
 } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
 
+import { ConnectToVoteButton } from '@/components/ConnectButtons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -108,11 +109,7 @@ export function VoteButton({ proposal }: Props) {
   }
 
   if (!address) {
-    return (
-      <Button variant="primary" className="font-bold" onClick={openWalletModal}>
-        Connect to Vote
-      </Button>
-    )
+    return <ConnectToVoteButton onClick={openWalletModal} />
   }
 
   if (isWrongChain) {

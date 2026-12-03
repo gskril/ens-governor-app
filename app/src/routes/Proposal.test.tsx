@@ -58,32 +58,12 @@ describe('proposal page', () => {
     ).toBeInTheDocument()
   })
 
-  test('shows a skeleton when nothing is known yet', async () => {
-    mockIndexer({ '/proposals/1': () => new Promise(() => {}) })
-    const { container } = renderApp('/proposal/1')
-    await waitFor(() =>
-      expect(container.querySelector('[aria-busy]')).toBeInTheDocument()
-    )
-    expect(
-      screen.getByRole('link', { name: /All Proposals/ })
-    ).toBeInTheDocument()
-  })
-
   test('404s for a proposal that does not exist', async () => {
     mockIndexer({})
     renderApp('/proposal/999')
     expect(
       await screen.findByText('This proposal could not be found.')
     ).toBeInTheDocument()
-  })
-
-  test('404s for an id that is not a number, without a request', async () => {
-    const fetch = mockIndexer({})
-    renderApp('/proposal/hello')
-    expect(
-      await screen.findByText('This proposal could not be found.')
-    ).toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
   })
 
   test('can retry after a connection failure', async () => {

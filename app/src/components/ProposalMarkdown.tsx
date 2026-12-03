@@ -76,13 +76,7 @@ const components: Components = {
 
 const remarkPlugins = [remarkGfm, remarkGroupCodeOnlyParagraphs]
 
-/**
- * A proposal's description. Also rendered by the server (server/content.tsx)
- * so crawlers that don't run JavaScript see the same markup.
- *
- * Descriptions are written by whoever submits the proposal. react-markdown
- * escapes raw HTML and drops unsafe link protocols like `javascript:`.
- */
+// react-markdown escapes raw HTML and drops unsafe links like `javascript:`
 export function ProposalMarkdown({ children }: { children: string }) {
   return (
     <ReactMarkdown components={components} remarkPlugins={remarkPlugins}>

@@ -1,93 +1,63 @@
-/**
- * The `<head>` tags that search engines and link previews (X, Discord, Slack,
- * etc)
- * read. Those crawlers don't run JavaScript, so the server writes them into
- * the page instead of the app. Shared by the server and the Vite dev server.
- */
+// Head tags for search engines and link previews, which don't run JavaScript
 
 export const BASE_URL = 'https://dao.ens.gregskril.com'
-
-const DEFAULT_TITLE = 'ENS DAO Proposals'
 const DESCRIPTION = 'View and participate in the governance of ENS DAO'
 const OG_IMAGE = `${BASE_URL}/img/opengraph.jpg`
 
 export const HEAD_PLACEHOLDER = '<!--app-head-->'
-/** Inside `#root`, for the page's server-rendered content (server/content.tsx) */
 export const CONTENT_PLACEHOLDER = '<!--app-content-->'
 
-export type HeadOptions = {
-  /** Title of the proposal on the page, if any */
+export type PageOptions = {
   proposalTitle?: string
-  /** Summary of the page for search results and link previews */
   description?: string
-  /** Asks crawlers not to index the page, e.g. for a 404 */
   noindex?: boolean
-  /** Indexer responses the page is going to fetch, to start them right away */
+  /** Indexer URLs the page will fetch, so the browser can start right away */
   preload?: string[]
+  /** HTML for `#root`, which the app replaces */
+  content?: string
 }
 
-export function proposalPageTitle(proposalTitle?: string) {
-  return proposalTitle ? `ENS DAO | ${proposalTitle}` : DEFAULT_TITLE
-}
+/** Fills in the built index.html for one page */
+export function renderPage(
+  template: string,
+  {
+    proposalTitle,
+    description = DESCRIPTION,
+    noindex,
+    preload = [],
+    content = '',
+  }: PageOptions = {}
+) {
+  const title = proposalTitle
+    ? `ENS DAO | ${proposalTitle}`
+    : 'ENS DAO Proposals'
+  const meta = (attr: string, key: string, value: string) =>
+    `<meta ${attr}="${key}" content="${escapeHtml(value)}" />`
 
-export function renderHead({
-  proposalTitle,
-  description = DESCRIPTION,
-  noindex = false,
-  preload = [],
-}: HeadOptions = {}) {
-  const title = proposalPageTitle(proposalTitle)
-  const tags = [
+  const head = [
     `<title>${escapeHtml(title)}</title>`,
     meta('name', 'description', description),
-    noindex ? meta('name', 'robots', 'noindex') : null,
+    noindex && meta('name', 'robots', 'noindex'),
     meta('property', 'og:title', title),
     meta('property', 'og:description', description),
     meta('property', 'og:image', OG_IMAGE),
     meta('name', 'twitter:card', 'summary_large_image'),
-    meta('name', 'twitter:title', title),
-    meta('name', 'twitter:description', description),
-    meta('name', 'twitter:image', OG_IMAGE),
     ...preload.map(
       (url) =>
         `<link rel="preload" href="${escapeHtml(url)}" as="fetch" crossorigin="anonymous" />`
     ),
   ]
 
-  return tags.filter(Boolean).join('\n    ')
-}
-
-export type PageOptions = HeadOptions & {
-  /** HTML for inside `#root`, replaced by the app when it starts */
-  content?: string
-}
-
-/** Fills the built index.html in for one page */
-export function renderPage(
-  template: string,
-  { content = '', ...head }: PageOptions = {}
-) {
-  for (const placeholder of [HEAD_PLACEHOLDER, CONTENT_PLACEHOLDER]) {
-    if (!template.includes(placeholder)) {
-      throw new Error(`index.html is missing ${placeholder}`)
-    }
-  }
-
   // Functions, so `$` in the content isn't treated as a replacement pattern
   return template
-    .replace(HEAD_PLACEHOLDER, () => renderHead(head))
+    .replace(HEAD_PLACEHOLDER, () => head.filter(Boolean).join('\n    '))
     .replace(CONTENT_PLACEHOLDER, () => content)
 }
 
-function meta(attribute: 'name' | 'property', key: string, content: string) {
-  return `<meta ${attribute}="${key}" content="${escapeHtml(content)}" />`
-}
-
-export function escapeHtml(value: string) {
+function escapeHtml(value: string) {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }

@@ -22,7 +22,6 @@ import { MockWallet } from '@/dev/mockWallet'
 import { createQueryClient } from '@/lib/queries'
 import { createAppRouter } from '@/router'
 
-export const INDEXER = 'https://indexer.test'
 export const ACCOUNT = '0x00000000000000000000000000000000000000aa'
 
 export function makeSummary(
@@ -107,7 +106,7 @@ export type ChainState = {
   txStatus?: 'success' | 'reverted'
 }
 
-export const TX_HASH = `0x${'ab'.repeat(32)}` as Hex
+const TX_HASH = `0x${'ab'.repeat(32)}` as Hex
 
 function answerCall(data: Hex, state: ChainState): Hex {
   const { functionName } = decodeFunctionData({
@@ -134,7 +133,7 @@ function answerCall(data: Hex, state: ChainState): Hex {
   })
 }
 
-export function createTestChain(state: ChainState) {
+function createTestChain(state: ChainState) {
   const requests: { method: string; params?: unknown }[] = []
 
   async function request({
@@ -232,7 +231,7 @@ export function createTestChain(state: ChainState) {
   return { request, requests }
 }
 
-export function createTestWallet(chain: ReturnType<typeof createTestChain>) {
+function createTestWallet(chain: ReturnType<typeof createTestChain>) {
   const wallet = new MockWallet({
     account: ACCOUNT,
     chainId: 1,
@@ -247,7 +246,7 @@ export function createTestWallet(chain: ReturnType<typeof createTestChain>) {
   return wallet
 }
 
-export function createTestConfig(
+function createTestConfig(
   wallet: MockWallet,
   chain: ReturnType<typeof createTestChain>
 ) {

@@ -7,10 +7,10 @@ import { HomeHeader } from '@/components/HomeHeader'
 import {
   PROPOSAL_TITLE_CLASS,
   ProposalRow,
-  ProposalTableHeader,
+  ProposalTable,
 } from '@/components/ProposalTable'
 import { ErrorState, RefreshError, Skeleton } from '@/components/states'
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
+import { TableCell, TableRow } from '@/components/ui/table'
 import { proposalsQuery } from '@/lib/queries'
 
 const SKELETON_ROWS = 8
@@ -41,39 +41,36 @@ export function Home() {
             isRetrying={proposals.isFetching}
           />
         ) : (
-          <Table aria-busy={proposals.isPending}>
-            <ProposalTableHeader />
-            <TableBody>
-              {proposals.isPending && <SkeletonRows />}
+          <ProposalTable busy={proposals.isPending}>
+            {proposals.isPending && <SkeletonRows />}
 
-              {proposals.data?.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={4}
-                    className="py-16 text-center text-zinc-500"
+            {proposals.data?.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={4}
+                  className="py-16 text-center text-zinc-500"
+                >
+                  No proposals yet.
+                </TableCell>
+              </TableRow>
+            )}
+
+            {proposals.data?.map((proposal) => (
+              <ProposalRow
+                key={proposal.id}
+                proposal={proposal}
+                title={
+                  <Link
+                    to="/proposal/$id"
+                    params={{ id: proposal.id }}
+                    className={PROPOSAL_TITLE_CLASS}
                   >
-                    No proposals yet.
-                  </TableCell>
-                </TableRow>
-              )}
-
-              {proposals.data?.map((proposal) => (
-                <ProposalRow
-                  key={proposal.id}
-                  proposal={proposal}
-                  title={
-                    <Link
-                      to="/proposal/$id"
-                      params={{ id: proposal.id }}
-                      className={PROPOSAL_TITLE_CLASS}
-                    >
-                      {proposal.title}
-                    </Link>
-                  }
-                />
-              ))}
-            </TableBody>
-          </Table>
+                    {proposal.title}
+                  </Link>
+                }
+              />
+            ))}
+          </ProposalTable>
         )}
       </div>
 

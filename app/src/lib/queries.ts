@@ -56,12 +56,7 @@ export function createQueryClient() {
   })
 }
 
-/**
- * Votes land in the indexer a few seconds after they're mined, and the CDN
- * can serve the old response for a little while after that (it refreshes in
- * the background, so the request after a refresh gets the new data). Refetch
- * a few times until both have caught up.
- */
+/** Refetch a few times while the indexer and its CDN catch up to a new vote */
 export function refreshProposalSoon(queryClient: QueryClientType, id: string) {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['proposal', id] })

@@ -2,6 +2,8 @@ import type { EnhancedProposalSummary } from 'indexer/types'
 
 import { ProposalStatus } from '@/components/ProposalStatus'
 import {
+  Table,
+  TableBody,
   TableCell,
   TableHead,
   TableHeader,
@@ -14,33 +16,38 @@ import {
   getTotalVotes,
 } from '@/lib/utils'
 
-/*
- * The proposal list on the home page. Also rendered by the server
- * (server/content.tsx), so the markup is the same before and after the app
- * takes over.
- */
+// Shared with the server (server/content.tsx)
 
 export const PROPOSAL_TITLE_CLASS =
   'font-medium hover:underline group-hover:text-primary-brand'
 
-export function ProposalTableHeader() {
+export function ProposalTable({
+  busy = false,
+  children,
+}: {
+  busy?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <TableHeader>
-      <TableRow>
-        <TableHead className="w-36">Created</TableHead>
-        <TableHead>Title</TableHead>
-        <TableHead className="hidden w-36 lg:table-cell">Status</TableHead>
-        <TableHead className="hidden w-24 text-right md:table-cell">
-          Votes
-        </TableHead>
-      </TableRow>
-    </TableHeader>
+    <Table aria-busy={busy}>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-36">Created</TableHead>
+          <TableHead>Title</TableHead>
+          <TableHead className="hidden w-36 lg:table-cell">Status</TableHead>
+          <TableHead className="hidden w-24 text-right md:table-cell">
+            Votes
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
   )
 }
 
 type RowProps = {
   proposal: EnhancedProposalSummary
-  /** A link to the proposal, which differs between the app and the server */
+  /** A link to the proposal */
   title: React.ReactNode
 }
 

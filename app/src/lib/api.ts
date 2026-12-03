@@ -54,8 +54,7 @@ async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
   let response: Response
 
   try {
-    // No custom headers or options, so the request matches (and reuses) the
-    // `<link rel="preload">` the server puts in the page
+    // No custom options, so it reuses the server's `<link rel="preload">`
     response = await fetch(url, {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })

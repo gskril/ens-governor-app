@@ -2,6 +2,7 @@ import { AlertTriangle } from 'lucide-react'
 import { useAccount, useDisconnect, useEnsName } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
 
+import { ConnectWalletButton } from '@/components/ConnectButtons'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -25,11 +26,7 @@ export function ConnectButton() {
 
   // Restoring the last session on page load
   if (status === 'reconnecting') {
-    return (
-      <Button className="rounded-full px-4" isLoading disabled>
-        Connect Wallet
-      </Button>
-    )
+    return <ConnectWalletButton isLoading />
   }
 
   if (address && isWrongChain) {
@@ -74,9 +71,5 @@ export function ConnectButton() {
     )
   }
 
-  return (
-    <Button className="rounded-full px-4" onClick={openWalletModal}>
-      Connect Wallet
-    </Button>
-  )
+  return <ConnectWalletButton onClick={openWalletModal} />
 }
