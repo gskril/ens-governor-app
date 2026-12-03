@@ -1,4 +1,3 @@
-// import { farcasterFrame } from '@farcaster/frame-wagmi-connector'
 import { http } from 'viem'
 import { type CreateConnectorFn, createConfig } from 'wagmi'
 import { mainnet } from 'wagmi/chains'

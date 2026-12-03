@@ -11,7 +11,7 @@ It's a single-page React app built with [Vite](https://vite.dev), plus a small [
 - **Wallets** use [wagmi](https://wagmi.sh) with our own connect modal (`src/components/wallet`). Browser extensions are discovered through EIP-6963; WalletConnect and Coinbase Wallet are also offered.
 - **The server** (`server/`) fills in `index.html` for each page:
 
-  - the `<title>`, description, Open Graph, Twitter and Farcaster frame tags, since link preview crawlers don't run JavaScript;
+  - the `<title>`, description, Open Graph and Twitter tags, since link preview crawlers don't run JavaScript;
   - a simpler version of the page's content in `#root` (the proposal list, or a proposal's description rendered from markdown), for search engines and AI crawlers. It shows while the JavaScript loads, then the app replaces it. It uses the app's own components (`ProposalMarkdown`, `HomeHeader`), so it matches the real page;
   - a `<link rel="preload">` so the browser starts fetching the page's data before the JavaScript loads.
 

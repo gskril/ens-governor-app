@@ -143,7 +143,6 @@ export function createApp({
     )
     return c.html(
       page({
-        path: '/',
         preload: preload('/proposals'),
         content: list.status === 'found' ? renderHomeContent(list.data) : '',
       })
@@ -152,24 +151,22 @@ export function createApp({
 
   app.get('/proposal/:id', async (c) => {
     const id = c.req.param('id')
-    const path = `/proposal/${id}`
     const lookup = await lookupProposalPage(id)
 
     if (lookup.status === 'missing') {
       c.header('Cache-Control', CACHE.missing)
-      return c.html(page({ path, noindex: true }), 404)
+      return c.html(page({ noindex: true }), 404)
     }
 
     if (lookup.status === 'unknown') {
       c.header('Cache-Control', CACHE.degraded)
-      return c.html(page({ path, preload: preload(`/proposals/${id}`) }))
+      return c.html(page({ preload: preload(`/proposals/${id}`) }))
     }
 
     const { title, summary, content } = lookup.data
     c.header('Cache-Control', CACHE.page)
     return c.html(
       page({
-        path,
         proposalTitle: title,
         description: summary,
         preload: preload(`/proposals/${id}`),
@@ -220,7 +217,7 @@ export function createApp({
   // Anything else is a page that doesn't exist. The app renders its 404.
   app.notFound((c) => {
     c.header('Cache-Control', CACHE.page)
-    return c.html(page({ path: c.req.path, noindex: true }), 404)
+    return c.html(page({ noindex: true }), 404)
   })
 
   return app

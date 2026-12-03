@@ -103,7 +103,6 @@ describe('home', () => {
     expect(html).toContain(
       '<link rel="preload" href="https://indexer.example/proposals" as="fetch" crossorigin="anonymous" />'
     )
-    expect(html).toContain('&quot;title&quot;:&quot;View Proposals&quot;')
     expect(html).not.toContain(HEAD_PLACEHOLDER)
     expect(html).not.toContain(CONTENT_PLACEHOLDER)
   })
@@ -164,10 +163,6 @@ describe('proposal pages', () => {
     expect(html).toContain(`<meta name="twitter:title" content="${title}" />`)
     expect(html).not.toContain('<registrar>')
 
-    expect(html).toContain('&quot;title&quot;:&quot;View Proposal&quot;')
-    expect(html).toContain(
-      '&quot;url&quot;:&quot;https://dao.ens.gregskril.com/proposal/123&quot;'
-    )
     expect(html).toContain('href="https://indexer.example/proposals/123"')
   })
 

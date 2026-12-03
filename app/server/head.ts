@@ -1,5 +1,6 @@
 /**
- * The `<head>` tags that link previews (X, Discord, Slack, Farcaster, etc)
+ * The `<head>` tags that search engines and link previews (X, Discord, Slack,
+ * etc)
  * read. Those crawlers don't run JavaScript, so the server writes them into
  * the page instead of the app. Shared by the server and the Vite dev server.
  */
@@ -19,8 +20,6 @@ export type HeadOptions = {
   proposalTitle?: string
   /** Summary of the page for search results and link previews */
   description?: string
-  /** Path of the page, for the Farcaster frame */
-  path?: string
   /** Asks crawlers not to index the page, e.g. for a 404 */
   noindex?: boolean
   /** Indexer responses the page is going to fetch, to start them right away */
@@ -34,28 +33,10 @@ export function proposalPageTitle(proposalTitle?: string) {
 export function renderHead({
   proposalTitle,
   description = DESCRIPTION,
-  path = '/',
   noindex = false,
   preload = [],
 }: HeadOptions = {}) {
   const title = proposalPageTitle(proposalTitle)
-  const isProposal = path.startsWith('/proposal/')
-
-  const frame = {
-    version: 'next',
-    imageUrl: OG_IMAGE,
-    button: {
-      title: isProposal ? 'View Proposal' : 'View Proposals',
-      action: {
-        type: 'launch_frame',
-        name: 'ENS DAO Governance',
-        url: path === '/' ? BASE_URL : `${BASE_URL}${path}`,
-        splashImageUrl: `${BASE_URL}/img/logo-square.svg`,
-        splashBackgroundColor: '#f7f7f7',
-      },
-    },
-  }
-
   const tags = [
     `<title>${escapeHtml(title)}</title>`,
     meta('name', 'description', description),
@@ -67,7 +48,6 @@ export function renderHead({
     meta('name', 'twitter:title', title),
     meta('name', 'twitter:description', description),
     meta('name', 'twitter:image', OG_IMAGE),
-    meta('name', 'fc:frame', JSON.stringify(frame)),
     ...preload.map(
       (url) =>
         `<link rel="preload" href="${escapeHtml(url)}" as="fetch" crossorigin="anonymous" />`
