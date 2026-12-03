@@ -1,9 +1,9 @@
 import { Hono, type MiddlewareHandler } from 'hono'
 import { compress } from 'hono/compress'
+import type { EnhancedProposalSummary } from 'indexer/types'
 
 import {
-  type ProposalDetail,
-  type ProposalListItem,
+  renderDescription,
   renderHomeContent,
   renderProposalContent,
   summarizeDescription,
@@ -31,8 +31,11 @@ type Options = {
  */
 export const CACHE = {
   page: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400',
-  /** Lists the proposals, so new ones should show up quickly */
-  home: 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400',
+  /**
+   * Pages showing statuses and vote totals. Kept fresh so they match what the
+   * app shows when it takes over, and so new proposals show up quickly.
+   */
+  live: 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400',
   /** A proposal that doesn't exist yet might be created soon */
   missing: 'public, max-age=0, s-maxage=60',
   /** The indexer couldn't be reached, so try again soon */
@@ -48,20 +51,19 @@ type Lookup<T> =
   /** The indexer is down, syncing, slow or sent something unexpected */
   | { status: 'unknown' }
 
-/** What a proposal page needs, rendered once since it never changes */
-type ProposalPage = {
+type Proposal = EnhancedProposalSummary & { description: string }
+
+/** The parts of a proposal page that never change */
+type Description = {
   title: string
   /** For search results and link previews */
   summary?: string
-  /** The description as HTML, tens of KB each, hence the limit below */
-  content: string
+  /** Rendered from markdown, which takes tens of ms */
+  html: string
 }
 
-/**
- * Proposal titles and descriptions never change, so they're worth rendering
- * once and remembering across requests. Rendering markdown takes tens of ms.
- */
-const MAX_CACHED_PROPOSALS = 200
+/** Descriptions can be tens of KB each */
+const MAX_CACHED_DESCRIPTIONS = 200
 
 export function createApp({
   template,
@@ -75,7 +77,14 @@ export function createApp({
   // Pages are generated per request. Static files arrive already compressed,
   // and compress() leaves responses with a Content-Encoding alone.
   app.use(compress())
-  const proposalPages = new Map<string, ProposalPage>()
+  const descriptions = new Map<string, Description>()
+  // The data only changes when someone votes or a proposal moves along
+  const renderHome = memoize(renderHomeContent, 1)
+  const renderProposal = memoize(
+    (proposal: Proposal) =>
+      renderProposalContent(proposal, describe(proposal).html),
+    MAX_CACHED_DESCRIPTIONS
+  )
 
   async function fetchFromIndexer<T>(
     path: string,
@@ -96,27 +105,26 @@ export function createApp({
     }
   }
 
-  async function lookupProposalPage(id: string): Promise<Lookup<ProposalPage>> {
-    if (!/^\d{1,78}$/.test(id)) return { status: 'missing' }
+  function lookupProposal(id: string): Promise<Lookup<Proposal>> {
+    if (!/^\d{1,78}$/.test(id)) return Promise.resolve({ status: 'missing' })
+    return fetchFromIndexer(`/proposals/${id}`, parseProposal)
+  }
 
-    const cached = proposalPages.get(id)
-    if (cached) return { status: 'found', data: cached }
+  function describe(proposal: Proposal) {
+    const cached = descriptions.get(proposal.id)
+    if (cached) return cached
 
-    const lookup = await fetchFromIndexer(`/proposals/${id}`, parseProposal)
-    if (lookup.status !== 'found') return lookup
-
-    const proposal = lookup.data
-    const rendered: ProposalPage = {
+    const description: Description = {
       title: proposal.title,
       summary: summarizeDescription(proposal.description),
-      content: renderProposalContent(proposal),
+      html: renderDescription(proposal.description),
     }
 
-    if (proposalPages.size >= MAX_CACHED_PROPOSALS) {
-      proposalPages.delete(proposalPages.keys().next().value!)
+    if (descriptions.size >= MAX_CACHED_DESCRIPTIONS) {
+      descriptions.delete(descriptions.keys().next().value!)
     }
-    proposalPages.set(id, rendered)
-    return { status: 'found', data: rendered }
+    descriptions.set(proposal.id, description)
+    return description
   }
 
   function lookupProposals() {
@@ -139,19 +147,19 @@ export function createApp({
 
     c.header(
       'Cache-Control',
-      list.status === 'found' ? CACHE.home : CACHE.degraded
+      list.status === 'found' ? CACHE.live : CACHE.degraded
     )
     return c.html(
       page({
         preload: preload('/proposals'),
-        content: list.status === 'found' ? renderHomeContent(list.data) : '',
+        content: list.status === 'found' ? renderHome(list.data) : '',
       })
     )
   })
 
   app.get('/proposal/:id', async (c) => {
     const id = c.req.param('id')
-    const lookup = await lookupProposalPage(id)
+    const lookup = await lookupProposal(id)
 
     if (lookup.status === 'missing') {
       c.header('Cache-Control', CACHE.missing)
@@ -159,18 +167,27 @@ export function createApp({
     }
 
     if (lookup.status === 'unknown') {
+      // The title is enough for link previews, if it's been seen before
+      const seen = descriptions.get(id)
       c.header('Cache-Control', CACHE.degraded)
-      return c.html(page({ preload: preload(`/proposals/${id}`) }))
+      return c.html(
+        page({
+          proposalTitle: seen?.title,
+          description: seen?.summary,
+          preload: preload(`/proposals/${id}`),
+        })
+      )
     }
 
-    const { title, summary, content } = lookup.data
-    c.header('Cache-Control', CACHE.page)
+    const proposal = lookup.data
+    const { summary } = describe(proposal)
+    c.header('Cache-Control', CACHE.live)
     return c.html(
       page({
-        proposalTitle: title,
+        proposalTitle: proposal.title,
         description: summary,
         preload: preload(`/proposals/${id}`),
-        content,
+        content: renderProposal(proposal),
       })
     )
   })
@@ -223,47 +240,69 @@ export function createApp({
   return app
 }
 
+/**
+ * Remembers the HTML for the last few inputs, since rendering a page takes
+ * tens of ms and the indexer's data changes much less often than pages are
+ * requested.
+ */
+function memoize<T>(render: (data: T) => string, limit: number) {
+  const cache = new Map<string, string>()
+
+  return (data: T) => {
+    const key = JSON.stringify(data)
+    const cached = cache.get(key)
+    if (cached !== undefined) return cached
+
+    const html = render(data)
+    if (cache.size >= limit) cache.delete(cache.keys().next().value!)
+    cache.set(key, html)
+    return html
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function parseProposal(body: unknown): ProposalDetail | undefined {
-  if (!isRecord(body)) return
-  const { id, title, description, proposer, createdAtTimestamp } = body
-  if (
-    typeof id !== 'string' ||
-    typeof title !== 'string' ||
-    typeof description !== 'string' ||
-    typeof proposer !== 'string' ||
-    typeof createdAtTimestamp !== 'string'
-  ) {
-    return
-  }
-  return { id, title, description, proposer, createdAtTimestamp }
+const SUMMARY_FIELDS = [
+  'id',
+  'title',
+  'status',
+  'proposer',
+  'createdAtTimestamp',
+  'endTimestamp',
+  'forVotes',
+  'againstVotes',
+  'abstainVotes',
+  'quorum',
+] as const
+
+/**
+ * Checks the fields the pages render. The rest of the shape comes from our
+ * own indexer, so it's trusted.
+ */
+function isSummary(value: unknown): value is EnhancedProposalSummary {
+  return (
+    isRecord(value) &&
+    SUMMARY_FIELDS.every((field) => typeof value[field] === 'string')
+  )
 }
 
-type SitemapProposal = ProposalListItem & { updatedAt?: number }
+function parseProposal(body: unknown): Proposal | undefined {
+  if (!isSummary(body)) return
+  if (typeof (body as Record<string, unknown>).description !== 'string') return
+  return body as Proposal
+}
 
-function parseProposalList(body: unknown): SitemapProposal[] | undefined {
-  if (!Array.isArray(body)) return
-  const items: SitemapProposal[] = []
-
-  for (const item of body) {
-    if (!isRecord(item)) return
-    if (typeof item.id !== 'string' || typeof item.title !== 'string') return
-    items.push({
-      id: item.id,
-      title: item.title,
-      status: typeof item.status === 'string' ? item.status : undefined,
-      updatedAt: lastChanged(item),
-    })
-  }
-
-  return items
+function parseProposalList(
+  body: unknown
+): EnhancedProposalSummary[] | undefined {
+  if (!Array.isArray(body) || !body.every(isSummary)) return
+  return body
 }
 
 /** The last time anything happened to a proposal, in seconds */
-function lastChanged(item: Record<string, unknown>) {
+function lastChanged(proposal: EnhancedProposalSummary) {
   const now = Date.now() / 1000
   const times = [
     'createdAtTimestamp',
@@ -272,13 +311,13 @@ function lastChanged(item: Record<string, unknown>) {
     'executedAtTimestamp',
     'canceledAtTimestamp',
   ]
-    .map((key) => Number(item[key]))
+    .map((key) => Number(proposal[key as keyof EnhancedProposalSummary]))
     .filter((time) => Number.isFinite(time) && time > 0 && time <= now)
 
   return times.length ? Math.max(...times) : undefined
 }
 
-function renderSitemap(proposals: SitemapProposal[]) {
+function renderSitemap(proposals: EnhancedProposalSummary[]) {
   const url = (loc: string, updatedAt?: number) =>
     [
       '  <url>',
@@ -291,13 +330,14 @@ function renderSitemap(proposals: SitemapProposal[]) {
       .filter(Boolean)
       .join('\n')
 
-  const newest = Math.max(0, ...proposals.map((p) => p.updatedAt ?? 0))
+  const updated = proposals.map((p) => ({ id: p.id, at: lastChanged(p) }))
+  const newest = Math.max(0, ...updated.map((p) => p.at ?? 0))
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     url(`${BASE_URL}/`, newest || undefined),
-    ...proposals.map((p) => url(`${BASE_URL}/proposal/${p.id}`, p.updatedAt)),
+    ...updated.map((p) => url(`${BASE_URL}/proposal/${p.id}`, p.at)),
     '</urlset>',
     '',
   ].join('\n')

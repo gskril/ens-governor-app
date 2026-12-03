@@ -4,7 +4,6 @@ import type {
   EnhancedProposalSummary,
   EnhancedProposalWithVotes,
 } from 'indexer/types'
-import { ArrowDown, ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import { useEnsName } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
@@ -13,10 +12,14 @@ import { ConnectButton } from '@/components/ConnectButton'
 import { Footer } from '@/components/Footer'
 import { ProposalActionButton } from '@/components/ProposalActionButton'
 import { ProposalCalldata } from '@/components/ProposalCalldata'
+import {
+  BACK_LINK_CLASS,
+  BackLinkContent,
+  ProposalLayout,
+  ProposalNav,
+} from '@/components/ProposalLayout'
 import { ProposalMarkdown } from '@/components/ProposalMarkdown'
-import { ProposalStatus } from '@/components/ProposalStatus'
 import { ProposalVote } from '@/components/ProposalVote'
-import { VoteBar } from '@/components/VoteBar'
 import { VoteButton } from '@/components/VoteButton'
 import {
   ErrorState,
@@ -24,18 +27,10 @@ import {
   RefreshError,
   Skeleton,
 } from '@/components/states'
-import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Typography } from '@/components/ui/typography'
+import { Card } from '@/components/ui/card'
+import { TabsContent } from '@/components/ui/tabs'
 import { isIndexerError, isValidProposalId } from '@/lib/api'
 import { getCachedSummary, proposalQuery } from '@/lib/queries'
-import {
-  formatTimestamp,
-  getQuorumProgress,
-  nameWithFallback,
-  parseVotes,
-} from '@/lib/utils'
 
 export function ProposalPage() {
   const { id } = useParams({ from: '/proposal/$id' })
@@ -108,18 +103,14 @@ export function ProposalPage() {
 function PageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="container">
-      <div className="flex items-center justify-between">
-        <Link
-          to="/"
-          className="flex w-fit items-center gap-2 font-semibold text-zinc-500"
-        >
-          <ArrowLeft className="size-5" />
-          <span className="hidden sm:block">All Proposals</span>
-          <span className="block sm:hidden">Home</span>
-        </Link>
-
-        <ConnectButton />
-      </div>
+      <ProposalNav
+        backLink={
+          <Link to="/" className={BACK_LINK_CLASS}>
+            <BackLinkContent />
+          </Link>
+        }
+        connectButton={<ConnectButton />}
+      />
 
       {children}
     </div>
@@ -148,149 +139,50 @@ function ProposalContent({
   })
 
   return (
-    <>
-      <div className="grid items-center gap-6 py-4 lg:grid-cols-[2fr_1fr]">
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <ProposalStatus proposal={summary} />
-            <Typography className="text-sm text-zinc-500">
-              {/* Show "ends" or "ended" depending on the time */}
-              {Number(summary.endTimestamp) > Date.now() / 1000
-                ? 'Ends'
-                : 'Ended'}{' '}
-              {formatTimestamp(summary.endTimestamp, { includeTime: true })}
-            </Typography>
-          </div>
+    <ProposalLayout
+      summary={summary}
+      proposerName={proposerEnsName}
+      actions={
+        <>
+          {summary.status === 'active' && <VoteButton proposal={summary} />}
 
-          <Typography as="h1">{summary.title}</Typography>
+          {/* Queueing and executing need the calldata */}
+          {summary.status === 'succeeded' && proposal && (
+            <ProposalActionButton proposal={proposal} action="queue" />
+          )}
 
-          <div className="flex flex-col justify-between gap-4 sm:flex-row">
-            <Typography className="flex items-center text-sm">
-              <span className="hidden sm:block">Proposed by</span>
-              <span className="block sm:hidden">By</span>
-              <div className="mx-1.5 flex items-center gap-1">
-                {proposerEnsName && (
-                  <img
-                    src={`https://ens-api.gregskril.com/avatar/${proposerEnsName}?width=48`}
-                    alt={proposerEnsName}
-                    className="size-6 rounded-full object-cover"
-                  />
-                )}
-                <a
-                  href={`https://etherscan.io/address/${summary.proposer}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold hover:underline"
-                >
-                  {nameWithFallback(proposerEnsName, summary.proposer)}
-                </a>
-              </div>
-              <span className="hidden sm:block">
-                on {formatTimestamp(summary.createdAtTimestamp)}
-              </span>
-            </Typography>
-          </div>
-        </div>
+          {summary.status === 'queued' && proposal && (
+            <ProposalActionButton proposal={proposal} action="execute" />
+          )}
+        </>
+      }
+      description={
+        proposal ? (
+          <>
+            <TabsContent value="body">
+              <ProposalMarkdown>{proposal.description}</ProposalMarkdown>
+            </TabsContent>
 
-        {(() => {
-          const buttonStatuses = ['active', 'succeeded', 'queued']
-          const showButton = buttonStatuses.includes(summary.status)
-
-          if (!showButton) return null
-
-          return (
-            <div className="lg:w-fit lg:justify-self-end">
-              {summary.status === 'active' && <VoteButton proposal={summary} />}
-
-              {/* Queueing and executing need the calldata */}
-              {summary.status === 'succeeded' && proposal && (
-                <ProposalActionButton proposal={proposal} action="queue" />
-              )}
-
-              {summary.status === 'queued' && proposal && (
-                <ProposalActionButton proposal={proposal} action="execute" />
-              )}
-            </div>
-          )
-        })()}
-      </div>
-
-      {/* Mobile votes */}
-      <Card className="lg:hidden">
-        <VotingCardHeader proposal={summary} />
-      </Card>
-
-      <a
-        href="#votes"
-        className={buttonVariants({
-          variant: 'default',
-          size: 'lg',
-          className: 'w-full lg:hidden',
-        })}
-      >
-        <ArrowDown />
-        Skip to Votes
-      </a>
-
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        {/* Proposal */}
-        <Card className="h-fit overflow-x-auto rounded-xl shadow-custom-card">
-          <Tabs defaultValue="body" className="md:p-3">
-            <TabsList className="h-auto w-full justify-start rounded-lg p-2">
-              <TabsTrigger className="w-full" value="body">
-                Description
-              </TabsTrigger>
-              <TabsTrigger className="w-full" value="calldata">
-                <span className="hidden lg:block">Executable Code</span>
-                <span className="block lg:hidden">Code</span>
-              </TabsTrigger>
-            </TabsList>
-
-            <CardContent className="px-3 pb-4 pt-2">
-              {!proposal && (
-                <DetailPlaceholder
-                  error={error}
-                  onRetry={onRetry}
-                  isRetrying={isRetrying}
-                />
-              )}
-
-              {/* Proposal body */}
-              {proposal && (
-                <TabsContent value="body">
-                  <ProposalMarkdown>{proposal.description}</ProposalMarkdown>
-                </TabsContent>
-              )}
-
-              {/* Executable code */}
-              {proposal && (
-                <TabsContent value="calldata">
-                  <ProposalCalldata proposal={proposal} />
-                </TabsContent>
-              )}
-            </CardContent>
-          </Tabs>
-        </Card>
-
-        {/* Votes */}
-        <Card
-          className="sticky top-6 overflow-y-scroll rounded-xl shadow-custom-card lg:h-[calc(100svh-3rem)]"
-          id="votes"
-        >
-          <VotingCardHeader proposal={summary} />
-
-          <CardContent className="space-y-4">
-            {proposal
-              ? proposal.votes.map((vote) => {
-                  return <ProposalVote key={vote.id} vote={vote} />
-                })
-              : !error && <VoteSkeletons />}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Footer />
-    </>
+            <TabsContent value="calldata">
+              <ProposalCalldata proposal={proposal} />
+            </TabsContent>
+          </>
+        ) : (
+          <DetailPlaceholder
+            error={error}
+            onRetry={onRetry}
+            isRetrying={isRetrying}
+          />
+        )
+      }
+      votes={
+        proposal
+          ? proposal.votes.map((vote) => (
+              <ProposalVote key={vote.id} vote={vote} />
+            ))
+          : !error && <VoteSkeletons />
+      }
+    />
   )
 }
 
@@ -359,39 +251,5 @@ function ProposalSkeleton() {
         </Card>
       </div>
     </div>
-  )
-}
-
-function VotingCardHeader({ proposal }: { proposal: EnhancedProposalSummary }) {
-  return (
-    <CardHeader className="space-y-2">
-      <CardTitle className="mb-4">Votes</CardTitle>
-
-      <VoteBar proposal={proposal} voteType="for" />
-
-      <VoteBar proposal={proposal} voteType="against" />
-
-      {parseVotes(proposal.abstainVotes) > 0 && (
-        <VoteBar proposal={proposal} voteType="abstain" />
-      )}
-
-      {/* Quorum bar */}
-      <div className="relative overflow-hidden rounded bg-zinc-100">
-        <div className="relative z-10 flex justify-between gap-2 p-2 text-sm capitalize leading-none">
-          <Typography className="font-medium">
-            {getQuorumProgress(proposal)}%
-          </Typography>
-
-          <Typography>Quorum</Typography>
-        </div>
-
-        <div
-          className="absolute left-0 top-0 z-0 h-full rounded bg-zinc-200"
-          style={{
-            width: `${getQuorumProgress(proposal)}%`,
-          }}
-        />
-      </div>
-    </CardHeader>
   )
 }

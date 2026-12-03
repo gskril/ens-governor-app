@@ -43,7 +43,15 @@ function setup(indexer: (url: string) => Response | Promise<Response>) {
   return { app, fetch }
 }
 
+const VOTES = {
+  forVotes: '1560000000000000000000000',
+  againstVotes: '0',
+  abstainVotes: '0',
+  quorum: '1000000000000000000000000',
+}
+
 const PROPOSAL = {
+  ...VOTES,
   id: '123',
   title: 'Upgrade the <registrar> & "resolver"',
   description: [
@@ -60,20 +68,26 @@ const PROPOSAL = {
   ].join('\n'),
   proposer: '0x983110309620D911731Ac0932219af06091b6744',
   createdAtTimestamp: '1764500000',
+  endTimestamp: '9999999999',
   status: 'active',
+  votes: [],
 }
 
 const LIST = [
   {
+    ...VOTES,
     id: '123',
     title: PROPOSAL.title,
+    proposer: PROPOSAL.proposer,
     status: 'active',
     createdAtTimestamp: '1764500000',
     endTimestamp: '9999999999',
   },
   {
+    ...VOTES,
     id: '45',
     title: 'Fund the thing',
+    proposer: PROPOSAL.proposer,
     status: 'executed',
     createdAtTimestamp: '1700000000',
     endTimestamp: '1700600000',
@@ -98,7 +112,7 @@ describe('home', () => {
     const html = await res.text()
 
     expect(res.status).toBe(200)
-    expect(res.headers.get('Cache-Control')).toBe(CACHE.home)
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.live)
     expect(html).toContain('<title>ENS DAO Proposals</title>')
     expect(html).toContain(
       '<link rel="preload" href="https://indexer.example/proposals" as="fetch" crossorigin="anonymous" />'
@@ -154,7 +168,7 @@ describe('proposal pages', () => {
       expect.anything()
     )
     expect(res.status).toBe(200)
-    expect(res.headers.get('Cache-Control')).toBe(CACHE.page)
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.live)
 
     const title =
       'ENS DAO | Upgrade the &lt;registrar&gt; &amp; &quot;resolver&quot;'
@@ -192,7 +206,7 @@ describe('proposal pages', () => {
     expect(html).toMatch(/<h2[^>]*>Abstract<\/h2>/)
     expect(html).toContain('<table')
     expect(html).toContain('href="https://discuss.ens.domains/t/upgrade/1"')
-    expect(html).toContain('2025-11-30T10:53:20.000Z')
+    expect(html).toContain('Nov 30, 2025')
   })
 
   test('never pass raw HTML or script links through from a description', async () => {
@@ -204,11 +218,35 @@ describe('proposal pages', () => {
     expect(html).toContain('a resolver')
   })
 
-  test('remember proposals, which never change', async () => {
-    const { app, fetch } = setup(found)
+  test('show the status and votes as the app will, with a disconnected wallet', async () => {
+    const { app } = setup(found)
+    const html = body(await (await app.request('/proposal/123')).text())
+
+    expect(html).toContain('>ACTIVE</div>')
+    expect(html).toContain('Connect Wallet')
+    expect(html).toContain('Connect to Vote')
+    expect(html).toContain('1.56M')
+    expect(html).toContain('Skip to Votes')
+    expect(html).toContain('0x9831...6744')
+  })
+
+  test('keep the title for link previews when the indexer goes down', async () => {
+    let up = true
+    const { app } = setup((url) =>
+      up ? found(url) : Response.json({}, { status: 503 })
+    )
+
     await app.request('/proposal/123')
-    await app.request('/proposal/123')
-    expect(fetch).toHaveBeenCalledTimes(1)
+    up = false
+    const res = await app.request('/proposal/123')
+    const html = await res.text()
+
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.degraded)
+    expect(html).toContain('<title>ENS DAO | Upgrade the')
+    expect(html).toContain(
+      '<meta name="description" content="This proposal upgrades the registrar.'
+    )
+    expect(html).toContain('<div id="root"></div>')
   })
 
   test('404 with noindex when the proposal does not exist', async () => {

@@ -1,11 +1,13 @@
 /**
- * A plain version of each page's main content, written into `#root` so
- * search engines and other crawlers that don't run JavaScript can read it.
- * The app replaces it as soon as it starts (`createRoot` clears the element).
+ * Each page's content, written into `#root` so search engines and other
+ * crawlers that don't run JavaScript can read it. It shows while the
+ * JavaScript loads, then the app replaces it (`createRoot` clears the
+ * element).
  *
- * It uses the app's own components and classes, so it looks like a simpler
- * version of the page rather than unstyled text while the JavaScript loads.
+ * It renders the app's own components with the same data, so the page looks
+ * the same before and after and nothing moves when the app takes over.
  */
+import type { EnhancedProposalSummary } from 'indexer/types'
 import type { Paragraph, Root, RootContent } from 'mdast'
 import { toString } from 'mdast-util-to-string'
 import { renderToString } from 'react-dom/server'
@@ -13,93 +15,102 @@ import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
+import { Footer } from '@/components/Footer'
 import { HomeHeader } from '@/components/HomeHeader'
+import {
+  BACK_LINK_CLASS,
+  BackLinkContent,
+  ProposalLayout,
+  ProposalNav,
+} from '@/components/ProposalLayout'
 import { ProposalMarkdown } from '@/components/ProposalMarkdown'
-import { Typography } from '@/components/ui/typography'
+import {
+  PROPOSAL_TITLE_CLASS,
+  ProposalRow,
+  ProposalTableHeader,
+} from '@/components/ProposalTable'
+import { Button } from '@/components/ui/button'
+import { Table, TableBody } from '@/components/ui/table'
+import { TabsContent } from '@/components/ui/tabs'
 
-export type ProposalListItem = {
-  id: string
-  title: string
-  status?: string
-}
-
-export type ProposalDetail = {
-  id: string
-  title: string
-  description: string
-  proposer: string
-  createdAtTimestamp: string
-}
-
-export function renderHomeContent(proposals: ProposalListItem[]) {
+export function renderHomeContent(proposals: EnhancedProposalSummary[]) {
+  // Same markup as src/routes/Home.tsx once the list has loaded
   return renderToString(
-    <main className="container">
+    <div className="container">
       <HomeHeader />
 
-      <ul className="rounded-xl border bg-card shadow-custom-card">
-        {proposals.map((proposal) => (
-          <li
-            key={proposal.id}
-            className="flex flex-col gap-1 border-b p-4 last:border-b-0"
-          >
-            {proposal.status && (
-              <span className="text-xs font-semibold uppercase text-zinc-500">
-                {proposal.status}
-              </span>
-            )}
-            <a
-              href={`/proposal/${proposal.id}`}
-              className="font-medium hover:underline"
-            >
-              {proposal.title}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </main>
+      <div className="rounded-xl border shadow-custom-card">
+        <Table aria-busy={false}>
+          <ProposalTableHeader />
+          <TableBody>
+            {proposals.map((proposal) => (
+              <ProposalRow
+                key={proposal.id}
+                proposal={proposal}
+                title={
+                  <a
+                    href={`/proposal/${proposal.id}`}
+                    className={PROPOSAL_TITLE_CLASS}
+                  >
+                    {proposal.title}
+                  </a>
+                }
+              />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <Footer />
+    </div>
   )
 }
 
-export function renderProposalContent(proposal: ProposalDetail) {
-  const created = new Date(Number(proposal.createdAtTimestamp) * 1000)
+/** The expensive part of a proposal page, which never changes */
+export function renderDescription(markdown: string) {
+  return renderToString(<ProposalMarkdown>{markdown}</ProposalMarkdown>)
+}
 
+/**
+ * Same markup as src/routes/Proposal.tsx for a visitor without a wallet
+ * connected. ENS names and the list of votes need the app, so they fill in
+ * once it starts, in places that don't move the rest of the page.
+ */
+export function renderProposalContent(
+  proposal: EnhancedProposalSummary,
+  /** From renderDescription() */
+  descriptionHtml: string
+) {
   return renderToString(
     <div className="container">
-      <nav className="py-1">
-        <a href="/" className="font-semibold text-zinc-500">
-          All Proposals
-        </a>
-      </nav>
+      <ProposalNav
+        backLink={
+          <a href="/" className={BACK_LINK_CLASS}>
+            <BackLinkContent />
+          </a>
+        }
+        connectButton={
+          <Button className="rounded-full px-4">Connect Wallet</Button>
+        }
+      />
 
-      <main>
-        <article>
-          <header className="flex flex-col gap-4 py-4">
-            <Typography as="h1">{proposal.title}</Typography>
-            <p className="text-sm">
-              Proposed by{' '}
-              <a
-                href={`https://etherscan.io/address/${proposal.proposer}`}
-                className="font-semibold"
-              >
-                {proposal.proposer}
-              </a>{' '}
-              on{' '}
-              <time dateTime={created.toISOString()}>
-                {created.toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                  timeZone: 'UTC',
-                })}
-              </time>
-            </p>
-          </header>
-
-          <div className="overflow-x-auto rounded-xl border bg-card p-6 shadow-custom-card">
-            <ProposalMarkdown>{proposal.description}</ProposalMarkdown>
-          </div>
-        </article>
-      </main>
+      <ProposalLayout
+        summary={proposal}
+        actions={
+          proposal.status === 'active' && (
+            <Button variant="primary" className="font-bold">
+              Connect to Vote
+            </Button>
+          )
+        }
+        description={
+          <TabsContent
+            value="body"
+            dangerouslySetInnerHTML={{ __html: descriptionHtml }}
+          />
+        }
+        votes={null}
+      />
     </div>
   )
 }

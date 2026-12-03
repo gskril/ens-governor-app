@@ -12,7 +12,7 @@ It's a single-page React app built with [Vite](https://vite.dev), plus a small [
 - **The server** (`server/`) fills in `index.html` for each page:
 
   - the `<title>`, description, Open Graph and Twitter tags, since link preview crawlers don't run JavaScript;
-  - a simpler version of the page's content in `#root` (the proposal list, or a proposal's description rendered from markdown), for search engines and AI crawlers. It shows while the JavaScript loads, then the app replaces it. It uses the app's own components (`ProposalMarkdown`, `HomeHeader`), so it matches the real page;
+  - the page's content in `#root`, for search engines and AI crawlers. It's rendered with the app's own components (`HomeHeader`, `ProposalTable`, `ProposalLayout`, `ProposalMarkdown`) and the same data, as a visitor without a wallet would see it, so it shows while the JavaScript loads and nothing moves when the app replaces it. The app waits up to 3 seconds for the page's data before replacing it (`src/main.tsx`);
   - a `<link rel="preload">` so the browser starts fetching the page's data before the JavaScript loads.
 
   It also serves `/sitemap.xml` and `/robots.txt`, and the build with brotli/gzip copies written at build time. Pages are the same for everyone, so they're cached at the edge by Railway's CDN. `pnpm build` bundles the server and everything it imports into `dist-server/index.js`.

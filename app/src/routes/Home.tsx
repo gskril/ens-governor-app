@@ -4,23 +4,14 @@ import { useEffect } from 'react'
 
 import { Footer } from '@/components/Footer'
 import { HomeHeader } from '@/components/HomeHeader'
-import { ProposalStatus } from '@/components/ProposalStatus'
+import {
+  PROPOSAL_TITLE_CLASS,
+  ProposalRow,
+  ProposalTableHeader,
+} from '@/components/ProposalTable'
 import { ErrorState, RefreshError, Skeleton } from '@/components/states'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table'
 import { proposalsQuery } from '@/lib/queries'
-import {
-  bigintToFormattedString,
-  formatTimestamp,
-  getPercentageOfTotalVotes,
-  getTotalVotes,
-} from '@/lib/utils'
 
 const SKELETON_ROWS = 8
 
@@ -51,18 +42,7 @@ export function Home() {
           />
         ) : (
           <Table aria-busy={proposals.isPending}>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-36">Created</TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead className="hidden w-36 lg:table-cell">
-                  Status
-                </TableHead>
-                <TableHead className="hidden w-24 text-right md:table-cell">
-                  Votes
-                </TableHead>
-              </TableRow>
-            </TableHeader>
+            <ProposalTableHeader />
             <TableBody>
               {proposals.isPending && <SkeletonRows />}
 
@@ -78,51 +58,19 @@ export function Home() {
               )}
 
               {proposals.data?.map((proposal) => (
-                <TableRow key={proposal.id} className="group">
-                  <TableCell className="space-y-0.5">
-                    <ProposalStatus
-                      proposal={proposal}
-                      className="table-cell lg:hidden"
-                    />
-
-                    <span className="block">
-                      {formatTimestamp(proposal.createdAtTimestamp)}
-                    </span>
-                  </TableCell>
-                  {/* Not sure why max-w-0 is needed here, but it seems to work fine in all browsers */}
-                  <TableCell className="md:max-w-0 md:truncate">
+                <ProposalRow
+                  key={proposal.id}
+                  proposal={proposal}
+                  title={
                     <Link
                       to="/proposal/$id"
                       params={{ id: proposal.id }}
-                      className="font-medium hover:underline group-hover:text-primary-brand"
+                      className={PROPOSAL_TITLE_CLASS}
                     >
                       {proposal.title}
                     </Link>
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    <ProposalStatus proposal={proposal} />
-                  </TableCell>
-                  <TableCell className="hidden space-y-1 text-right md:table-cell">
-                    <span>
-                      {bigintToFormattedString(getTotalVotes(proposal))}
-                    </span>
-
-                    <div className="flex items-center gap-1 text-xs font-semibold leading-none">
-                      <span className="text-green-600">
-                        {getPercentageOfTotalVotes(proposal.forVotes, proposal)}
-                        %
-                      </span>
-                      <span className="text-zinc-200">|</span>
-                      <span className="text-destructive">
-                        {getPercentageOfTotalVotes(
-                          proposal.againstVotes,
-                          proposal
-                        )}
-                        %
-                      </span>
-                    </div>
-                  </TableCell>
-                </TableRow>
+                  }
+                />
               ))}
             </TableBody>
           </Table>
