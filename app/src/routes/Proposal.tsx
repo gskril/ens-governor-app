@@ -6,8 +6,6 @@ import type {
 } from 'indexer/types'
 import { ArrowDown, ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { useEnsName } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
 
@@ -15,6 +13,7 @@ import { ConnectButton } from '@/components/ConnectButton'
 import { Footer } from '@/components/Footer'
 import { ProposalActionButton } from '@/components/ProposalActionButton'
 import { ProposalCalldata } from '@/components/ProposalCalldata'
+import { ProposalMarkdown } from '@/components/ProposalMarkdown'
 import { ProposalStatus } from '@/components/ProposalStatus'
 import { ProposalVote } from '@/components/ProposalVote'
 import { VoteBar } from '@/components/VoteBar'
@@ -27,21 +26,10 @@ import {
 } from '@/components/states'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Typography } from '@/components/ui/typography'
 import { isIndexerError, isValidProposalId } from '@/lib/api'
 import { getCachedSummary, proposalQuery } from '@/lib/queries'
-import { remarkGroupCodeOnlyParagraphs } from '@/lib/remarkGroupCodeOnlyParagraphs'
 import {
   formatTimestamp,
   getQuorumProgress,
@@ -270,94 +258,7 @@ function ProposalContent({
               {/* Proposal body */}
               {proposal && (
                 <TabsContent value="body">
-                  <ReactMarkdown
-                    components={{
-                      h1: ({ children }) => (
-                        <Typography as="h1" className="mb-6 lg:text-4xl">
-                          {children}
-                        </Typography>
-                      ),
-                      h2: ({ children }) => (
-                        <Typography as="h2" className="mb-2">
-                          {children}
-                        </Typography>
-                      ),
-                      h3: ({ children }) => (
-                        <Typography as="h3">{children}</Typography>
-                      ),
-                      h4: ({ children }) => (
-                        <Typography as="h4">{children}</Typography>
-                      ),
-                      h5: ({ children }) => (
-                        <Typography as="h5">{children}</Typography>
-                      ),
-                      h6: ({ children }) => (
-                        <Typography as="h6">{children}</Typography>
-                      ),
-                      p: ({ children }) => (
-                        <Typography as="p" className="break-words">
-                          {children}
-                        </Typography>
-                      ),
-                      a: ({ children, href }) => (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-primary-brand underline"
-                        >
-                          {children}
-                        </a>
-                      ),
-                      ul: ({ children }) => (
-                        <ul className="my-6 ml-6 list-disc [&>li]:mt-2">
-                          {children}
-                        </ul>
-                      ),
-                      ol: ({ children }) => (
-                        <ol className="my-6 ml-6 list-decimal [&>li]:mt-2">
-                          {children}
-                        </ol>
-                      ),
-                      table: ({ children }) => (
-                        <div className="my-6 rounded border">
-                          <Table>{children}</Table>
-                        </div>
-                      ),
-                      li: ({ children }) => (
-                        <li className="break-words">{children}</li>
-                      ),
-                      thead: ({ children }) => (
-                        <TableHeader>{children}</TableHeader>
-                      ),
-                      tbody: ({ children }) => (
-                        <TableBody>{children}</TableBody>
-                      ),
-                      tfoot: ({ children }) => (
-                        <TableFooter>{children}</TableFooter>
-                      ),
-                      tr: ({ children }) => <TableRow>{children}</TableRow>,
-                      th: ({ children }) => <TableHead>{children}</TableHead>,
-                      td: ({ children }) => <TableCell>{children}</TableCell>,
-                      caption: ({ children }) => (
-                        <TableCaption>{children}</TableCaption>
-                      ),
-                      hr: () => <hr className="my-6" />,
-                      code: ({ children }) => (
-                        <code className="rounded bg-muted px-1 py-0.5">
-                          {children}
-                        </code>
-                      ),
-                      pre: ({ children }) => (
-                        <pre className="my-6 max-w-full overflow-x-auto rounded-md bg-muted p-4">
-                          {children}
-                        </pre>
-                      ),
-                    }}
-                    remarkPlugins={[remarkGfm, remarkGroupCodeOnlyParagraphs]}
-                  >
-                    {proposal.description}
-                  </ReactMarkdown>
+                  <ProposalMarkdown>{proposal.description}</ProposalMarkdown>
                 </TabsContent>
               )}
 

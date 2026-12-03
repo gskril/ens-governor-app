@@ -2,9 +2,9 @@ import type { MiddlewareHandler } from 'hono'
 import { describe, expect, test, vi } from 'vitest'
 
 import { CACHE, createApp } from './app'
-import { HEAD_PLACEHOLDER } from './head'
+import { CONTENT_PLACEHOLDER, HEAD_PLACEHOLDER } from './head'
 
-const TEMPLATE = `<html><head>${HEAD_PLACEHOLDER}</head><body></body></html>`
+const TEMPLATE = `<html><head>${HEAD_PLACEHOLDER}</head><body><div id="root">${CONTENT_PLACEHOLDER}</div></body></html>`
 
 function setup(indexer: (url: string) => Response | Promise<Response>) {
   // Behaves like fetch, which gives up when its signal aborts
@@ -43,25 +43,97 @@ function setup(indexer: (url: string) => Response | Promise<Response>) {
   return { app, fetch }
 }
 
-const found = () =>
-  Response.json({ title: 'Upgrade the <registrar> & "resolver"' })
+const PROPOSAL = {
+  id: '123',
+  title: 'Upgrade the <registrar> & "resolver"',
+  description: [
+    'https://discuss.ens.domains/t/upgrade/1',
+    '',
+    '## Abstract',
+    '',
+    'This proposal upgrades the registrar. It <b>also</b> sets [a resolver](javascript:alert(1)).',
+    '',
+    '<script>alert(1)</script>',
+    '',
+    '| Status | Draft |',
+    '| ------ | ----- |',
+  ].join('\n'),
+  proposer: '0x983110309620D911731Ac0932219af06091b6744',
+  createdAtTimestamp: '1764500000',
+  status: 'active',
+}
+
+const LIST = [
+  {
+    id: '123',
+    title: PROPOSAL.title,
+    status: 'active',
+    createdAtTimestamp: '1764500000',
+    endTimestamp: '9999999999',
+  },
+  {
+    id: '45',
+    title: 'Fund the thing',
+    status: 'executed',
+    createdAtTimestamp: '1700000000',
+    endTimestamp: '1700600000',
+    executedAtTimestamp: '1701000000',
+  },
+]
+
+/** An indexer that has the proposal list and proposal 123 */
+function found(url: string) {
+  const { pathname } = new URL(url)
+  if (pathname === '/proposals') return Response.json(LIST)
+  if (pathname === '/proposals/123') return Response.json(PROPOSAL)
+  return Response.json({ error: 'Not found' }, { status: 404 })
+}
+
+const body = (html: string) => html.slice(html.indexOf('<body>'))
 
 describe('home', () => {
   test('has the default head tags and preloads the proposal list', async () => {
-    const { app, fetch } = setup(found)
+    const { app } = setup(found)
     const res = await app.request('/')
     const html = await res.text()
 
     expect(res.status).toBe(200)
-    expect(res.headers.get('Cache-Control')).toBe(CACHE.page)
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.home)
     expect(html).toContain('<title>ENS DAO Proposals</title>')
     expect(html).toContain(
       '<link rel="preload" href="https://indexer.example/proposals" as="fetch" crossorigin="anonymous" />'
     )
     expect(html).toContain('&quot;title&quot;:&quot;View Proposals&quot;')
     expect(html).not.toContain(HEAD_PLACEHOLDER)
-    // The home page doesn't need to look anything up
-    expect(fetch).not.toHaveBeenCalled()
+    expect(html).not.toContain(CONTENT_PLACEHOLDER)
+  })
+
+  test('lists every proposal as a link for crawlers', async () => {
+    const { app, fetch } = setup(found)
+    const html = body(await (await app.request('/')).text())
+
+    expect(fetch).toHaveBeenCalledWith(
+      'http://indexer.internal/proposals',
+      expect.anything()
+    )
+    expect(html).toContain('Executable Proposals</span></h1>')
+    expect(html).toContain('href="/proposal/123"')
+    expect(html).toContain(
+      'Upgrade the &lt;registrar&gt; &amp; &quot;resolver&quot;'
+    )
+    expect(html).toContain('href="/proposal/45"')
+    expect(html).not.toContain('<registrar>')
+  })
+
+  test('is served without the list, briefly cached, when the indexer is down', async () => {
+    const { app } = setup(() => Response.json({}, { status: 503 }))
+    const res = await app.request('/')
+    const html = await res.text()
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.degraded)
+    expect(html).toContain('<title>ENS DAO Proposals</title>')
+    expect(html).toContain('<div id="root"></div>')
   })
 
   test('/index.html redirects home instead of serving the raw template', async () => {
@@ -99,7 +171,45 @@ describe('proposal pages', () => {
     expect(html).toContain('href="https://indexer.example/proposals/123"')
   })
 
-  test('remember titles, which never change', async () => {
+  test('describe the proposal with the start of its text', async () => {
+    const { app } = setup(found)
+    const html = await (await app.request('/proposal/123')).text()
+
+    // Skips the forum link, the heading and the table
+    const description =
+      'This proposal upgrades the registrar. It also sets a resolver.'
+    expect(html).toContain(
+      `<meta name="description" content="${description}" />`
+    )
+    expect(html).toContain(
+      `<meta property="og:description" content="${description}" />`
+    )
+    expect(html).toContain(
+      `<meta name="twitter:description" content="${description}" />`
+    )
+  })
+
+  test('render the description as semantic HTML for crawlers', async () => {
+    const { app } = setup(found)
+    const html = body(await (await app.request('/proposal/123')).text())
+
+    expect(html).toMatch(/<h1[^>]*>Upgrade the &lt;registrar&gt;/)
+    expect(html).toMatch(/<h2[^>]*>Abstract<\/h2>/)
+    expect(html).toContain('<table')
+    expect(html).toContain('href="https://discuss.ens.domains/t/upgrade/1"')
+    expect(html).toContain('2025-11-30T10:53:20.000Z')
+  })
+
+  test('never pass raw HTML or script links through from a description', async () => {
+    const { app } = setup(found)
+    const html = body(await (await app.request('/proposal/123')).text())
+
+    expect(html).not.toContain('<script>alert(1)</script>')
+    expect(html).not.toContain('javascript:')
+    expect(html).toContain('a resolver')
+  })
+
+  test('remember proposals, which never change', async () => {
     const { app, fetch } = setup(found)
     await app.request('/proposal/123')
     await app.request('/proposal/123')
@@ -132,7 +242,10 @@ describe('proposal pages', () => {
       'is too slow',
       () =>
         new Promise<Response>((resolve) =>
-          setTimeout(() => resolve(found()), 500)
+          setTimeout(
+            () => resolve(found('http://indexer.internal/proposals/123')),
+            500
+          )
         ),
     ],
   ])(
@@ -146,19 +259,70 @@ describe('proposal pages', () => {
       expect(res.headers.get('Cache-Control')).toBe(CACHE.degraded)
       expect(html).toContain('<title>ENS DAO Proposals</title>')
       expect(html).not.toContain('noindex')
+      expect(html).toContain('<div id="root"></div>')
     }
   )
 
   test('do not remember failed lookups', async () => {
     let up = false
-    const { app } = setup(() =>
-      up ? found() : Response.json({}, { status: 503 })
+    const { app } = setup((url) =>
+      up ? found(url) : Response.json({}, { status: 503 })
     )
 
     await app.request('/proposal/123')
     up = true
     const html = await (await app.request('/proposal/123')).text()
     expect(html).toContain('ENS DAO | Upgrade the')
+  })
+})
+
+describe('sitemap', () => {
+  test('lists the home page and every proposal', async () => {
+    const { app } = setup(found)
+    const res = await app.request('/sitemap.xml')
+    const xml = await res.text()
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toBe(
+      'application/xml; charset=utf-8'
+    )
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.page)
+    expect(xml).toContain('<loc>https://dao.ens.gregskril.com/</loc>')
+    expect(xml).toContain(
+      '<loc>https://dao.ens.gregskril.com/proposal/123</loc>'
+    )
+    expect(xml).toContain(
+      '<loc>https://dao.ens.gregskril.com/proposal/45</loc>'
+    )
+  })
+
+  test('dates each page by the last thing that happened to it', async () => {
+    const { app } = setup(found)
+    const xml = await (await app.request('/sitemap.xml')).text()
+
+    // Executed, which is later than its creation and end of voting
+    expect(xml).toContain(
+      '<loc>https://dao.ens.gregskril.com/proposal/45</loc>\n    <lastmod>2023-11-26T12:00:00.000Z</lastmod>'
+    )
+    // Voting hasn't ended, so it was last changed when it was created
+    expect(xml).toContain(
+      '<loc>https://dao.ens.gregskril.com/proposal/123</loc>\n    <lastmod>2025-11-30T10:53:20.000Z</lastmod>'
+    )
+  })
+
+  test('asks crawlers to come back later when the indexer is down', async () => {
+    const { app } = setup(() => Response.json({}, { status: 503 }))
+    const res = await app.request('/sitemap.xml')
+
+    expect(res.status).toBe(503)
+    expect(res.headers.get('Retry-After')).toBe('600')
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.none)
+  })
+
+  test('is linked from robots.txt', async () => {
+    const { app } = setup(found)
+    const text = await (await app.request('/robots.txt')).text()
+    expect(text).toContain('Sitemap: https://dao.ens.gregskril.com/sitemap.xml')
   })
 })
 

@@ -3,7 +3,8 @@ import animate from 'tailwindcss-animate'
 
 export default {
   darkMode: ['class'],
-  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  // server/ renders a plain version of each page (server/content.tsx)
+  content: ['./index.html', './src/**/*.{ts,tsx}', './server/**/*.tsx'],
   theme: {
     extend: {
       colors: {

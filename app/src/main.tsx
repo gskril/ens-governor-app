@@ -12,7 +12,12 @@ import './globals.css'
 const queryClient = createQueryClient()
 const router = createAppRouter(queryClient)
 
-function render() {
+async function render() {
+  // The server sends a plain version of the page in #root for crawlers
+  // (server/content.tsx), which React clears when it renders. Load the
+  // route's code first so it's replaced by the page and not a blank screen.
+  await router.load().catch(() => {})
+
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Providers queryClient={queryClient}>
@@ -27,8 +32,8 @@ function render() {
 if (import.meta.env.VITE_MOCK_WALLET === 'true') {
   import('@/dev/mockWallet').then((mod) => {
     mod.installMockWallet()
-    render()
+    void render()
   })
 } else {
-  render()
+  void render()
 }

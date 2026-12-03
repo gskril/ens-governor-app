@@ -11,7 +11,12 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "noEmit": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    // The server renders some of the app's components (server/content.tsx)
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
   "include": ["server", "vite.config.ts", "vitest.setup.ts"]
 }

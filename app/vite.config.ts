@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { type Plugin, defineConfig } from 'vite'
 
-import { injectHead } from './server/head.ts'
+import { renderPage } from './server/head.ts'
 
 /**
  * In production the server fills in the head tags per page (server/head.ts).
@@ -17,7 +17,7 @@ function devHead(): Plugin {
   return {
     name: 'dev-head',
     apply: 'serve',
-    transformIndexHtml: (html) => injectHead(html),
+    transformIndexHtml: (html) => renderPage(html),
   }
 }
 
@@ -30,7 +30,8 @@ function precompress(): Plugin {
   let outDir = 'dist'
   return {
     name: 'precompress',
-    apply: 'build',
+    // Only the browser build is served as static files
+    apply: (_, env) => env.command === 'build' && !env.isSsrBuild,
     configResolved(config) {
       outDir = config.build.outDir
     },
@@ -58,30 +59,52 @@ function precompress(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), devHead(), precompress()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-  build: {
-    rollupOptions: {
-      output: {
-        // Wallet and markdown code changes less often than the app, so it
-        // stays cached across deploys
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return
-          if (
-            /[\\/](wagmi|@wagmi|viem|ox|abitype|@noble|@scure)[\\/]/.test(id)
-          ) {
-            return 'web3'
-          }
-          if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react'
+  build: isSsrBuild
+    ? {
+        // `vite build --ssr server/index.ts` bundles the server and the
+        // components it renders into one file, so the production image
+        // doesn't need node_modules
+        outDir: 'dist-server',
+        copyPublicDir: false,
+        target: 'esnext',
+        minify: false,
+      }
+    : {
+        rollupOptions: {
+          output: {
+            // Wallet and markdown code changes less often than the app, so
+            // it stays cached across deploys
+            manualChunks(id: string) {
+              if (!id.includes('node_modules')) return
+              if (
+                /[\\/](wagmi|@wagmi|viem|ox|abitype|@noble|@scure)[\\/]/.test(
+                  id
+                )
+              ) {
+                return 'web3'
+              }
+              if (/[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
+                return 'react'
+              }
+            },
+          },
         },
       },
-    },
+  ssr: {
+    noExternal: true,
   },
+  // React picks its production build from NODE_ENV at runtime. Bake it in
+  // for the server bundle.
+  define: isSsrBuild
+    ? { 'process.env.NODE_ENV': JSON.stringify('production') }
+    : undefined,
   test: {
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
@@ -91,4 +114,4 @@ export default defineConfig({
     },
     css: false,
   },
-})
+}))

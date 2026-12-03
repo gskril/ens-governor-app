@@ -9,7 +9,13 @@ It's a single-page React app built with [Vite](https://vite.dev), plus a small [
 - **Data** comes straight from the indexer in the browser, through [React Query](https://tanstack.com/query). Responses are fresh for 10 seconds and kept in memory while you browse. If the indexer can't be reached, pages show an error with a retry button, or keep showing what was already loaded with a note that it couldn't refresh. Hovering a proposal starts loading it.
 - **Routing** is [TanStack Router](https://tanstack.com/router): `/` and `/proposal/$id`. The proposal page is loaded on demand, so the home page doesn't download markdown rendering or calldata decoding.
 - **Wallets** use [wagmi](https://wagmi.sh) with our own connect modal (`src/components/wallet`). Browser extensions are discovered through EIP-6963; WalletConnect and Coinbase Wallet are also offered.
-- **The server** (`server/`) serves the build with brotli/gzip files written at build time, and writes the `<title>`, Open Graph, Twitter and Farcaster frame tags into `index.html` for each page, since link preview crawlers don't run JavaScript. It looks proposal titles up in the indexer and adds a `<link rel="preload">` so the browser starts fetching the page's data before the JavaScript loads. Pages are the same for everyone, so they're cached at the edge by Railway's CDN.
+- **The server** (`server/`) fills in `index.html` for each page:
+
+  - the `<title>`, description, Open Graph, Twitter and Farcaster frame tags, since link preview crawlers don't run JavaScript;
+  - a simpler version of the page's content in `#root` (the proposal list, or a proposal's description rendered from markdown), for search engines and AI crawlers. It shows while the JavaScript loads, then the app replaces it. It uses the app's own components (`ProposalMarkdown`, `HomeHeader`), so it matches the real page;
+  - a `<link rel="preload">` so the browser starts fetching the page's data before the JavaScript loads.
+
+  It also serves `/sitemap.xml` and `/robots.txt`, and the build with brotli/gzip copies written at build time. Pages are the same for everyone, so they're cached at the edge by Railway's CDN. `pnpm build` bundles the server and everything it imports into `dist-server/index.js`.
 
 ## Local development
 
@@ -58,11 +64,11 @@ The service builds with [`Dockerfile`](./Dockerfile). Keep the root directory at
 
 Turn on CDN caching for the service (Settings → Edge, or `railway cdn enable`). The server sends the `Cache-Control` headers; Railway purges cached HTML on each deploy.
 
-| Variable                | Value                                                                       |
-| ----------------------- | --------------------------------------------------------------------------- |
-| `VITE_INDEXER_URL`      | Public URL of the indexer (build time)                                      |
-| `VITE_ETH_RPC_URL`      | Mainnet RPC for browsers (build time)                                       |
-| `VITE_WALLETCONNECT_ID` | WalletConnect project id (build time)                                       |
+| Variable                | Value                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `VITE_INDEXER_URL`      | Public URL of the indexer (build time)                                                                     |
+| `VITE_ETH_RPC_URL`      | Mainnet RPC for browsers (build time)                                                                      |
+| `VITE_WALLETCONNECT_ID` | WalletConnect project id (build time)                                                                      |
 | `INDEXER_URL`           | Private URL of the indexer, e.g. `http://${{indexer.RAILWAY_PRIVATE_DOMAIN}}:${{indexer.PORT}}` (optional) |
 
 The healthcheck path is `/health`.

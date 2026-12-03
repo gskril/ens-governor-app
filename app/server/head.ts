@@ -11,10 +11,14 @@ const DESCRIPTION = 'View and participate in the governance of ENS DAO'
 const OG_IMAGE = `${BASE_URL}/img/opengraph.jpg`
 
 export const HEAD_PLACEHOLDER = '<!--app-head-->'
+/** Inside `#root`, for the page's server-rendered content (server/content.tsx) */
+export const CONTENT_PLACEHOLDER = '<!--app-content-->'
 
 export type HeadOptions = {
   /** Title of the proposal on the page, if any */
   proposalTitle?: string
+  /** Summary of the page for search results and link previews */
+  description?: string
   /** Path of the page, for the Farcaster frame */
   path?: string
   /** Asks crawlers not to index the page, e.g. for a 404 */
@@ -29,6 +33,7 @@ export function proposalPageTitle(proposalTitle?: string) {
 
 export function renderHead({
   proposalTitle,
+  description = DESCRIPTION,
   path = '/',
   noindex = false,
   preload = [],
@@ -53,14 +58,14 @@ export function renderHead({
 
   const tags = [
     `<title>${escapeHtml(title)}</title>`,
-    meta('name', 'description', DESCRIPTION),
+    meta('name', 'description', description),
     noindex ? meta('name', 'robots', 'noindex') : null,
     meta('property', 'og:title', title),
-    meta('property', 'og:description', DESCRIPTION),
+    meta('property', 'og:description', description),
     meta('property', 'og:image', OG_IMAGE),
     meta('name', 'twitter:card', 'summary_large_image'),
     meta('name', 'twitter:title', title),
-    meta('name', 'twitter:description', DESCRIPTION),
+    meta('name', 'twitter:description', description),
     meta('name', 'twitter:image', OG_IMAGE),
     meta('name', 'fc:frame', JSON.stringify(frame)),
     ...preload.map(
@@ -72,12 +77,26 @@ export function renderHead({
   return tags.filter(Boolean).join('\n    ')
 }
 
-export function injectHead(template: string, options: HeadOptions = {}) {
-  if (!template.includes(HEAD_PLACEHOLDER)) {
-    throw new Error(`index.html is missing ${HEAD_PLACEHOLDER}`)
+export type PageOptions = HeadOptions & {
+  /** HTML for inside `#root`, replaced by the app when it starts */
+  content?: string
+}
+
+/** Fills the built index.html in for one page */
+export function renderPage(
+  template: string,
+  { content = '', ...head }: PageOptions = {}
+) {
+  for (const placeholder of [HEAD_PLACEHOLDER, CONTENT_PLACEHOLDER]) {
+    if (!template.includes(placeholder)) {
+      throw new Error(`index.html is missing ${placeholder}`)
+    }
   }
 
-  return template.replace(HEAD_PLACEHOLDER, () => renderHead(options))
+  // Functions, so `$` in the content isn't treated as a replacement pattern
+  return template
+    .replace(HEAD_PLACEHOLDER, () => renderHead(head))
+    .replace(CONTENT_PLACEHOLDER, () => content)
 }
 
 function meta(attribute: 'name' | 'property', key: string, content: string) {

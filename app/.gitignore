@@ -3,6 +3,7 @@
 
 # build output
 /dist
+/dist-server
 
 # testing
 /coverage

@@ -1,6 +1,4 @@
 # Build from the repository root: docker build -f app/Dockerfile .
-FROM oven/bun:1.4-slim AS bun
-
 FROM node:22-slim AS build
 RUN npm install -g pnpm@10.15.1
 WORKDIR /repo
@@ -20,12 +18,12 @@ ARG VITE_WALLETCONNECT_ID
 ARG RAILWAY_GIT_COMMIT_SHA
 RUN pnpm build
 
-# The server only needs Hono and the build output
+# The server is bundled with everything it imports (dist-server/index.js), so
+# the image needs no node_modules
 FROM oven/bun:1.4-slim
 WORKDIR /app
 COPY --from=build /repo/app/dist dist
-COPY --from=build /repo/app/server server
-RUN bun add hono@4.13.23
+COPY --from=build /repo/app/dist-server dist-server
 ENV NODE_ENV=production
 # Exec form, so SIGTERM reaches the process
-CMD ["bun", "server/index.ts"]
+CMD ["bun", "dist-server/index.js"]

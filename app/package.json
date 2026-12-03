@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "start": "bun server/index.ts",
+    "build": "tsc -b && vite build && vite build --ssr server/index.ts",
+    "start": "bun dist-server/index.js",
     "test": "vitest run",
     "typecheck": "tsc -b"
   },
@@ -28,12 +28,15 @@
     "hono": "4.13.23",
     "indexer": "workspace:^",
     "lucide-react": "^0.468.0",
+    "mdast-util-to-string": "^4.0.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-markdown": "^9.0.1",
     "remark-gfm": "^4.0.0",
+    "remark-parse": "^11.0.0",
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
+    "unified": "^11.0.5",
     "viem": "~2.55.19",
     "wagmi": "^2.14.16"
   },
