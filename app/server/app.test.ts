@@ -192,3 +192,24 @@ describe('everything else', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+describe('compression', () => {
+  test('gzips pages for clients that accept it', async () => {
+    const { app } = setup(found)
+    const res = await app.request('/', {
+      headers: { 'Accept-Encoding': 'gzip' },
+    })
+
+    expect(res.headers.get('Content-Encoding')).toBe('gzip')
+    const html = await new Response(
+      res.body!.pipeThrough(new DecompressionStream('gzip'))
+    ).text()
+    expect(html).toContain('<title>ENS DAO Proposals</title>')
+  })
+
+  test('sends pages uncompressed otherwise', async () => {
+    const { app } = setup(found)
+    const res = await app.request('/')
+    expect(res.headers.get('Content-Encoding')).toBeNull()
+  })
+})

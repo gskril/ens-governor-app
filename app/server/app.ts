@@ -1,4 +1,5 @@
 import { Hono, type MiddlewareHandler } from 'hono'
+import { compress } from 'hono/compress'
 
 import { type HeadOptions, injectHead } from './head'
 
@@ -49,6 +50,9 @@ export function createApp({
   lookupTimeoutMs = 3000,
 }: Options) {
   const app = new Hono()
+  // Pages are generated per request. Static files arrive already compressed,
+  // and compress() leaves responses with a Content-Encoding alone.
+  app.use(compress())
   const titles = new Map<string, string>()
 
   async function lookupTitle(id: string): Promise<TitleLookup> {

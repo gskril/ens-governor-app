@@ -9,7 +9,7 @@ It's a single-page React app built with [Vite](https://vite.dev), plus a small [
 - **Data** comes straight from the indexer in the browser, through [React Query](https://tanstack.com/query). Responses are fresh for 10 seconds and kept in memory while you browse. If the indexer can't be reached, pages show an error with a retry button, or keep showing what was already loaded with a note that it couldn't refresh. Hovering a proposal starts loading it.
 - **Routing** is [TanStack Router](https://tanstack.com/router): `/` and `/proposal/$id`. The proposal page is loaded on demand, so the home page doesn't download markdown rendering or calldata decoding.
 - **Wallets** use [wagmi](https://wagmi.sh) with our own connect modal (`src/components/wallet`). Browser extensions are discovered through EIP-6963; WalletConnect and Coinbase Wallet are also offered.
-- **The server** (`server/`) writes the `<title>`, Open Graph, Twitter and Farcaster frame tags into `index.html` for each page, since link preview crawlers don't run JavaScript. It looks proposal titles up in the indexer and adds a `<link rel="preload">` so the browser starts fetching the page's data before the JavaScript loads. Pages are the same for everyone, so they're cached at the edge by Railway's CDN.
+- **The server** (`server/`) serves the build with brotli/gzip files written at build time, and writes the `<title>`, Open Graph, Twitter and Farcaster frame tags into `index.html` for each page, since link preview crawlers don't run JavaScript. It looks proposal titles up in the indexer and adds a `<link rel="preload">` so the browser starts fetching the page's data before the JavaScript loads. Pages are the same for everyone, so they're cached at the edge by Railway's CDN.
 
 ## Local development
 
