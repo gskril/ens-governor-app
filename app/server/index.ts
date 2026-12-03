@@ -5,8 +5,12 @@ import { createApp } from './app'
 
 const DIST = process.env.DIST_DIR ?? join(import.meta.dir, '../dist')
 
-const publicIndexerUrl = process.env.VITE_INDEXER_URL
-if (!publicIndexerUrl) throw new Error('Set VITE_INDEXER_URL')
+const publicIndexerUrl = process.env.VITE_INDEXER_URL ?? ''
+if (!URL.canParse(publicIndexerUrl)) {
+  throw new Error(
+    'VITE_INDEXER_URL must be a full URL, like https://indexer.example.com'
+  )
+}
 
 const app = createApp({
   template: await Bun.file(join(DIST, 'index.html')).text(),
