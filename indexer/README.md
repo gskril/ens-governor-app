@@ -35,8 +35,6 @@ Bun loads `.env.local` automatically. Without `DATABASE_URL`, data goes to a SQL
 
 Open [http://localhost:42069/proposals](http://localhost:42069/proposals). Point the app at it with `VITE_INDEXER_URL=http://localhost:42069`.
 
-Run the API tests with `pnpm test`.
-
 ## Deploying (Railway)
 
 The service builds with [`Dockerfile`](./Dockerfile) (Node for `pnpm install`, Bun to run). Its settings live on the Railway service:
