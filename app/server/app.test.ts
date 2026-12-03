@@ -218,6 +218,16 @@ describe('proposal pages', () => {
     expect(html).toContain('a resolver')
   })
 
+  test('have no HTML comments', async () => {
+    const { app } = setup(found)
+    const pages = ['/', '/proposal/123'].map(async (path) =>
+      body(await (await app.request(path)).text())
+    )
+    for (const html of await Promise.all(pages)) {
+      expect(html).not.toContain('<!--')
+    }
+  })
+
   test('show the status and votes as the app will, with a disconnected wallet', async () => {
     const { app } = setup(found)
     const html = body(await (await app.request('/proposal/123')).text())

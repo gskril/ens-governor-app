@@ -35,7 +35,7 @@ import { TabsContent } from '@/components/ui/tabs'
 
 export function renderHomeContent(proposals: EnhancedProposalSummary[]) {
   // Same markup as src/routes/Home.tsx once the list has loaded
-  return renderToString(
+  return render(
     <div className="container">
       <HomeHeader />
 
@@ -68,7 +68,7 @@ export function renderHomeContent(proposals: EnhancedProposalSummary[]) {
 
 /** The expensive part of a proposal page, which never changes */
 export function renderDescription(markdown: string) {
-  return renderToString(<ProposalMarkdown>{markdown}</ProposalMarkdown>)
+  return render(<ProposalMarkdown>{markdown}</ProposalMarkdown>)
 }
 
 /**
@@ -81,7 +81,7 @@ export function renderProposalContent(
   /** From renderDescription() */
   descriptionHtml: string
 ) {
-  return renderToString(
+  return render(
     <div className="container">
       <ProposalNav
         backLink={
@@ -113,6 +113,16 @@ export function renderProposalContent(
       />
     </div>
   )
+}
+
+/**
+ * React separates adjacent pieces of text (`{votes}%`) with empty comments so
+ * it can hydrate them. The app replaces this markup instead of hydrating it,
+ * so they're left out. Text from proposals can't produce one, since React
+ * escapes it.
+ */
+function render(element: React.ReactElement) {
+  return renderToString(element).replaceAll('<!-- -->', '')
 }
 
 /**
