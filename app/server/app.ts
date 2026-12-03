@@ -20,7 +20,7 @@ type Options = {
  * (`max-age=0`), and Railway purges cached HTML on deploy.
  */
 export const CACHE = {
-  page: 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400',
+  page: 'public, max-age=0, s-maxage=60, stale-while-revalidate=60',
   /** The indexer was unavailable, or the proposal doesn't exist yet */
   retry: 'public, max-age=0, s-maxage=10',
   asset: 'public, max-age=31536000, immutable',
