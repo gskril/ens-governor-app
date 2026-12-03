@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 
 const links = [
   { href: 'https://ens.domains', label: 'ENS' },
-  { href: 'https://docs/ens.domains/dao', label: 'Governance Docs' },
+  { href: 'https://docs.ens.domains/dao', label: 'Governance Docs' },
   { href: 'https://x.com/ENS_DAO', label: 'Twitter' },
   { href: 'https://github.com/gskril/ens-governor-app', label: 'GitHub' },
 ]
