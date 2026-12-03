@@ -7,10 +7,7 @@ import { BASE_URL, type PageOptions, renderPage } from './head'
 type Options = {
   /** The built index.html */
   template: string
-  /** Where the server fetches proposals. Can be a private URL. */
   indexerUrl: string
-  /** Where browsers fetch from, for `<link rel="preload">` */
-  publicIndexerUrl?: string
   serveStatic?: MiddlewareHandler
   fetch?: typeof fetch
   timeoutMs?: number
@@ -31,7 +28,6 @@ export const CACHE = {
 export function createApp({
   template,
   indexerUrl,
-  publicIndexerUrl,
   serveStatic,
   fetch: fetchFn = fetch,
   timeoutMs = 3000,
@@ -51,10 +47,7 @@ export function createApp({
 
   /** `dataPath` is what the page will fetch from the indexer, to preload */
   function page(options: PageOptions, dataPath?: string) {
-    const preload =
-      dataPath && publicIndexerUrl
-        ? [new URL(dataPath, publicIndexerUrl).toString()]
-        : []
+    const preload = dataPath ? [new URL(dataPath, indexerUrl).toString()] : []
     return renderPage(template, { preload, ...options })
   }
 

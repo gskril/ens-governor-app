@@ -27,8 +27,7 @@ const PROPOSAL = {
 function setup(indexer: (path: string) => Response | Promise<Response>) {
   return createApp({
     template: TEMPLATE,
-    indexerUrl: 'http://indexer.internal',
-    publicIndexerUrl: 'https://indexer.example',
+    indexerUrl: 'https://indexer.example',
     fetch: (async (url: string, init?: RequestInit) => {
       // Like fetch, give up when the timeout fires
       const abort = new Promise<never>((_, reject) =>

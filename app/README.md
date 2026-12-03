@@ -54,15 +54,14 @@ For manual testing, `VITE_MOCK_WALLET=true` adds a "Mock Wallet" to the connect 
 
 ## Deploying (Railway)
 
-The service builds with [`Dockerfile`](./Dockerfile). Keep the root directory at the repository root (the build needs the workspace lockfile), set the Dockerfile path to `app/Dockerfile`, and set the watch paths to `app/**`, `indexer/src/types.ts`, `indexer/contracts/**`, `package.json` and `pnpm-lock.yaml`.
+Railway builds and starts the app from [`Dockerfile`](./Dockerfile), so there are no build or start commands to set.
 
-Turn on CDN caching for the service (Settings → Edge, or `railway cdn enable`). The server sends the `Cache-Control` headers; Railway purges cached HTML on each deploy.
-
-| Variable                | Value                                                                                                      |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `VITE_INDEXER_URL`      | Public URL of the indexer (build time)                                                                     |
-| `VITE_ETH_RPC_URL`      | Mainnet RPC for browsers (build time)                                                                      |
-| `VITE_WALLETCONNECT_ID` | WalletConnect project id (build time)                                                                      |
-| `INDEXER_URL`           | Private URL of the indexer, e.g. `http://${{indexer.RAILWAY_PRIVATE_DOMAIN}}:${{indexer.PORT}}` (optional) |
-
-The healthcheck path is `/health`.
+1. In the service settings:
+   - **Root directory:** `/` (the repository root)
+   - **Dockerfile path:** `app/Dockerfile`
+   - **Healthcheck path:** `/health`
+2. Set these variables:
+   - `VITE_INDEXER_URL`: the indexer's public URL
+   - `VITE_ETH_RPC_URL`: a mainnet RPC URL
+   - `VITE_WALLETCONNECT_ID`: a WalletConnect project id (optional)
+3. Turn on the CDN (Settings → Edge).

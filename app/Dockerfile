@@ -15,7 +15,6 @@ WORKDIR /repo/app
 ARG VITE_INDEXER_URL
 ARG VITE_ETH_RPC_URL
 ARG VITE_WALLETCONNECT_ID
-ARG RAILWAY_GIT_COMMIT_SHA
 RUN pnpm build
 
 # The server is bundled with everything it imports (dist-server/index.js), so
