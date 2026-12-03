@@ -1,14 +1,16 @@
-'use client'
-
+import { useQueryClient } from '@tanstack/react-query'
 import { GovernorContract } from 'indexer/contracts'
-import { EnhancedProposal } from 'indexer/types'
+import type { EnhancedProposalSummary } from 'indexer/types'
+import { RefreshCw } from 'lucide-react'
 import { useEffect } from 'react'
 import {
   useAccount,
   useReadContracts,
   useWaitForTransactionReceipt,
 } from 'wagmi'
+import { mainnet } from 'wagmi/chains'
 
+import { ConnectToVoteButton } from '@/components/ConnectButtons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -23,46 +25,63 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  ErrorMessage,
+  useIsWrongChain,
+  useWalletModal,
+} from '@/components/wallet/WalletModal'
 import { useEstimatedWriteContract } from '@/hooks/useEstimatedWriteContract'
-import { useIsMounted } from '@/hooks/useIsMounted'
-import revalidateProposal from '@/lib/actions'
+import { refreshProposalSoon } from '@/lib/queries'
 import { bigintToFormattedString } from '@/lib/utils'
+import { isUserRejection, receiptErrorMessage } from '@/lib/walletErrors'
 
-export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
-  const isMounted = useIsMounted()
-  const { address } = useAccount()
+type Props = {
+  proposal: Pick<EnhancedProposalSummary, 'id' | 'startBlock'>
+}
+
+export function VoteButton({ proposal }: Props) {
+  const queryClient = useQueryClient()
+  const { address, status } = useAccount()
+  const isWrongChain = useIsWrongChain()
+  const { openWalletModal } = useWalletModal()
   const tx = useEstimatedWriteContract()
-  const receipt = useWaitForTransactionReceipt({ hash: tx.data })
+  const receipt = useWaitForTransactionReceipt({
+    hash: tx.data,
+    chainId: mainnet.id,
+  })
 
   const multicall = useReadContracts({
     contracts: [
       {
         ...GovernorContract,
         functionName: 'hasVoted',
-        // @ts-expect-error: the query is not run until the address is known
-        args: [BigInt(proposal.id), address],
+        args: [BigInt(proposal.id), address!],
+        chainId: mainnet.id,
       },
       {
         ...GovernorContract,
         functionName: 'getVotes',
-        // @ts-expect-error: the query is not run until the address is known
-        args: [address, BigInt(proposal.startBlock)],
+        args: [address!, BigInt(proposal.startBlock)],
+        chainId: mainnet.id,
       },
     ],
+    // Surface a failed read as an error instead of a missing result
+    allowFailure: false,
     query: {
       enabled: !!address,
     },
   })
 
-  const hasVoted = multicall.data?.[0].result
-  const votingPower = multicall.data?.[1].result
+  const [hasVoted, votingPower] = multicall.data ?? []
+  const isConfirmed = receipt.data?.status === 'success'
+  const isReverted = receipt.data?.status === 'reverted'
 
   useEffect(() => {
-    if (receipt.isSuccess) {
-      multicall.refetch()
-      revalidateProposal(proposal.id)
+    if (isConfirmed) {
+      void multicall.refetch()
+      refreshProposalSoon(queryClient, proposal.id)
     }
-  }, [receipt.isSuccess])
+  }, [isConfirmed])
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -85,20 +104,52 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
     }
   }
 
-  if (!isMounted || (address && !multicall.data)) {
+  if (status === 'reconnecting' || status === 'connecting') {
     return <Button variant="primary" disabled isLoading />
   }
 
   if (!address) {
+    return <ConnectToVoteButton onClick={openWalletModal} />
+  }
+
+  if (isWrongChain) {
     return (
-      <Button variant="primary" className="font-bold" disabled>
-        Connect to Vote
+      <Button variant="primary" className="font-bold" onClick={openWalletModal}>
+        Switch to Ethereum to Vote
       </Button>
     )
   }
 
+  if (multicall.isError && !multicall.data) {
+    return (
+      <div className="flex flex-col items-end gap-1.5">
+        <Button
+          variant="primary"
+          className="font-bold"
+          onClick={() => multicall.refetch()}
+          isLoading={multicall.isFetching}
+        >
+          {!multicall.isFetching && <RefreshCw />}
+          Retry
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          Couldn&apos;t load your voting power.
+        </p>
+      </div>
+    )
+  }
+
+  if (!multicall.data) {
+    return <Button variant="primary" disabled isLoading />
+  }
+
   return (
-    <Dialog>
+    <Dialog
+      onOpenChange={(open) => {
+        // Start over when reopened after a failed or rejected attempt
+        if (open && !tx.data) tx.reset()
+      }}
+    >
       <DialogTrigger asChild>
         <Button
           variant="primary"
@@ -107,8 +158,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
         >
           {hasVoted === true
             ? 'Already Voted'
-            : // @ts-expect-error: this isn't reached if multicall.data is undefined
-              `Vote with ${bigintToFormattedString(votingPower)} $ENS`}
+            : `Vote with ${bigintToFormattedString(votingPower ?? 0n)} $ENS`}
         </Button>
       </DialogTrigger>
 
@@ -157,7 +207,7 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
                 <Button variant="outline">Close</Button>
               </DialogClose>
 
-              {receipt.isSuccess ? (
+              {isConfirmed ? (
                 <DialogClose asChild>
                   <Button className="bg-green-600 font-bold hover:bg-green-600/90">
                     Success!
@@ -169,11 +219,32 @@ export function VoteButton({ proposal }: { proposal: EnhancedProposal }) {
                   variant="primary"
                   className="font-bold"
                   isLoading={tx.isPending || receipt.isLoading}
+                  disabled={isReverted}
                 >
-                  Vote with {bigintToFormattedString(votingPower ?? '0')} $ENS
+                  Vote with {bigintToFormattedString(votingPower ?? 0n)} $ENS
                 </Button>
               )}
             </div>
+
+            {tx.error && (
+              <ErrorMessage
+                error={tx.error}
+                muted={isUserRejection(tx.error)}
+                className="text-right"
+              />
+            )}
+
+            {receipt.error && (
+              <p role="alert" className="text-right text-sm text-destructive">
+                {receiptErrorMessage(receipt.error)}
+              </p>
+            )}
+
+            {isReverted && (
+              <p role="alert" className="text-right text-sm text-destructive">
+                The transaction failed onchain.
+              </p>
+            )}
 
             {tx.data && (
               <a

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 body {
-  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+  font-family: 'Inter Variable', Arial, Helvetica, sans-serif;
 }
 
 @layer base {

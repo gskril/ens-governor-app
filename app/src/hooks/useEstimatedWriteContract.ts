@@ -6,6 +6,7 @@ import type {
   PublicClient,
 } from 'viem'
 import { useAccount, usePublicClient, useWriteContract } from 'wagmi'
+import { mainnet } from 'wagmi/chains'
 
 type EstimatedWriteContractParameters = {
   abi: Abi
@@ -53,7 +54,7 @@ async function estimateGasParameters(
 // `isPending` covers both the estimation and the wallet confirmation.
 export function useEstimatedWriteContract() {
   const { address } = useAccount()
-  const publicClient = usePublicClient()
+  const publicClient = usePublicClient({ chainId: mainnet.id })
   const { writeContractAsync } = useWriteContract()
 
   const mutation = useMutation({
@@ -63,7 +64,14 @@ export function useEstimatedWriteContract() {
         account: address,
       })
 
-      return writeContractAsync({ ...params, ...gasParams })
+      // Pinning the chain makes wagmi refuse to send the transaction from a
+      // wallet on another network, instead of sending it to the same address
+      // on that network
+      return writeContractAsync({
+        ...params,
+        ...gasParams,
+        chainId: mainnet.id,
+      } as Parameters<typeof writeContractAsync>[0])
     },
   })
 

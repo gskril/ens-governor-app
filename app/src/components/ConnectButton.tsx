@@ -1,8 +1,8 @@
-'use client'
-
-import { useConnectModal } from '@rainbow-me/rainbowkit'
+import { AlertTriangle } from 'lucide-react'
 import { useAccount, useDisconnect, useEnsName } from 'wagmi'
+import { mainnet } from 'wagmi/chains'
 
+import { ConnectWalletButton } from '@/components/ConnectButtons'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,14 +10,37 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  useIsWrongChain,
+  useWalletModal,
+} from '@/components/wallet/WalletModal'
 import { cn, nameWithFallback } from '@/lib/utils'
 
 export function ConnectButton() {
-  const { openConnectModal } = useConnectModal()
+  const { openWalletModal } = useWalletModal()
   const { disconnect } = useDisconnect()
 
-  const { address } = useAccount()
-  const { data: ensName } = useEnsName({ address })
+  const { address, status } = useAccount()
+  const isWrongChain = useIsWrongChain()
+  const { data: ensName } = useEnsName({ address, chainId: mainnet.id })
+
+  // Restoring the last session on page load
+  if (status === 'reconnecting') {
+    return <ConnectWalletButton isLoading />
+  }
+
+  if (address && isWrongChain) {
+    return (
+      <Button
+        variant="destructive"
+        className="rounded-full px-4"
+        onClick={openWalletModal}
+      >
+        <AlertTriangle />
+        Wrong Network
+      </Button>
+    )
+  }
 
   if (address) {
     return (
@@ -48,9 +71,5 @@ export function ConnectButton() {
     )
   }
 
-  return (
-    <Button className="rounded-full px-4" onClick={openConnectModal}>
-      Connect Wallet
-    </Button>
-  )
+  return <ConnectWalletButton onClick={openWalletModal} />
 }

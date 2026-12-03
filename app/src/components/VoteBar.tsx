@@ -1,4 +1,4 @@
-import { EnhancedProposalWithVotes } from 'indexer/types'
+import type { EnhancedProposalSummary } from 'indexer/types'
 
 import { Typography } from '@/components/ui/typography'
 import {
@@ -8,7 +8,7 @@ import {
 } from '@/lib/utils'
 
 type Props = {
-  proposal: EnhancedProposalWithVotes
+  proposal: EnhancedProposalSummary
   voteType: 'for' | 'against' | 'abstain'
 }
 
