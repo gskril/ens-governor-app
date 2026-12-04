@@ -158,6 +158,15 @@ describe('markdown for agents', () => {
   })
 })
 
+test('finished proposals are cached for longer', async () => {
+  const app = setup(() => Response.json({ ...PROPOSAL, status: 'executed' }))
+
+  for (const path of ['/proposal/123', '/proposal/123.md']) {
+    const { res } = await get(app, path)
+    expect(res.headers.get('Cache-Control')).toBe(CACHE.final)
+  }
+})
+
 describe('missing proposals', () => {
   test.each(['/proposal/999', '/proposal/abc'])('%s is a 404', async (path) => {
     const { res, html } = await get(setup(indexer), path)
