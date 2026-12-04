@@ -1,8 +1,13 @@
-import { Hono, type MiddlewareHandler } from 'hono'
-import type { EnhancedProposal, EnhancedProposalSummary } from 'indexer/types'
+import { type Context, Hono, type MiddlewareHandler } from 'hono'
+import { accepts } from 'hono/accepts'
+import type {
+  EnhancedProposalSummary,
+  EnhancedProposalWithVotes,
+} from 'indexer/types'
 
 import { renderHomeContent, renderProposalContent, summarize } from './content'
 import { BASE_URL, type PageOptions, renderPage } from './head'
+import { homeMarkdown, proposalMarkdown } from './markdown'
 
 type Options = {
   /** The built index.html */
@@ -25,6 +30,8 @@ export const CACHE = {
   retry: 'public, max-age=0, s-maxage=10',
   asset: 'public, max-age=31536000, immutable',
   publicFile: 'public, max-age=3600',
+  /** Markdown chosen by the `Accept` header, kept out of the CDN */
+  negotiated: 'private, max-age=0',
 } as const
 
 export function createApp({
@@ -56,26 +63,79 @@ export function createApp({
     return renderPage(template, { preload, ...options })
   }
 
+  function wantsMarkdown(c: Context) {
+    c.header('Vary', 'Accept')
+    const type = accepts(c, {
+      header: 'Accept',
+      supports: ['text/html', 'text/markdown'],
+      default: 'text/html',
+    })
+    return type === 'text/markdown'
+  }
+
+  /**
+   * `body` is `null` for a 404, or `undefined` if the indexer failed.
+   * Railway's CDN might not key its cache on `Vary`, so `negotiated` markdown
+   * isn't stored there, where browsers could be served it.
+   */
+  function markdown(
+    c: Context,
+    body: string | null | undefined,
+    negotiated = false
+  ) {
+    c.header(
+      'Cache-Control',
+      negotiated ? CACHE.negotiated : body ? CACHE.page : CACHE.retry
+    )
+    c.header('Content-Type', 'text/markdown; charset=utf-8')
+    if (body) return c.body(body)
+    if (body === null) return c.body('Not found\n', 404)
+    return c.body('The indexer is unavailable. Try again shortly.\n', 503)
+  }
+
   app.get('/health', (c) => c.text('ok'))
 
-  app.get('/', async (c) => {
+  app.get('/llms.txt', async (c) => {
     const proposals =
       await fetchIndexer<EnhancedProposalSummary[]>('/proposals')
+    return markdown(c, proposals && homeMarkdown(proposals))
+  })
+
+  app.get('/', async (c) => {
+    const negotiated = wantsMarkdown(c)
+    const proposals =
+      await fetchIndexer<EnhancedProposalSummary[]>('/proposals')
+    if (negotiated)
+      return markdown(c, proposals && homeMarkdown(proposals), true)
 
     c.header('Cache-Control', proposals ? CACHE.page : CACHE.retry)
     return c.html(
       page(
-        { content: proposals ? renderHomeContent(proposals) : '' },
+        {
+          content: proposals ? renderHomeContent(proposals) : '',
+          markdownUrl: '/llms.txt',
+        },
         '/proposals'
       )
     )
   })
 
   app.get('/proposal/:id', async (c) => {
-    const path = `/proposals/${c.req.param('id')}`
-    const proposal = /^\d{1,78}$/.test(c.req.param('id'))
-      ? await fetchIndexer<EnhancedProposal>(path)
+    const id = c.req.param('id').replace(/\.md$/, '')
+    const mdUrl = id !== c.req.param('id')
+    const negotiated = !mdUrl && wantsMarkdown(c)
+    const path = `/proposals/${id}`
+    const proposal = /^\d{1,78}$/.test(id)
+      ? await fetchIndexer<EnhancedProposalWithVotes>(path)
       : null
+    if (mdUrl || negotiated) {
+      const json = new URL(path, publicIndexerUrl).toString()
+      return markdown(
+        c,
+        proposal && proposalMarkdown(proposal, json),
+        negotiated
+      )
+    }
 
     if (proposal === null) {
       c.header('Cache-Control', CACHE.retry)
@@ -89,6 +149,7 @@ export function createApp({
           proposalTitle: proposal?.title,
           description: proposal && summarize(proposal.description),
           content: proposal ? renderProposalContent(proposal) : '',
+          markdownUrl: `/proposal/${id}.md`,
         },
         path
       )
