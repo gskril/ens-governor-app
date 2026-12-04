@@ -1,8 +1,14 @@
-import { Hono, type MiddlewareHandler } from 'hono'
-import type { EnhancedProposal, EnhancedProposalSummary } from 'indexer/types'
+import { type Context, Hono, type MiddlewareHandler } from 'hono'
+import { accepts } from 'hono/accepts'
+import type {
+  EnhancedProposalSummary,
+  EnhancedProposalWithVotes,
+  Status,
+} from 'indexer/types'
 
 import { renderHomeContent, renderProposalContent, summarize } from './content'
 import { BASE_URL, type PageOptions, renderPage } from './head'
+import { homeMarkdown, proposalMarkdown } from './markdown'
 
 type Options = {
   /** The built index.html */
@@ -21,11 +27,25 @@ type Options = {
  */
 export const CACHE = {
   page: 'public, max-age=0, s-maxage=60, stale-while-revalidate=60',
+  /** A proposal that's over, whose votes and status can't change */
+  final: 'public, max-age=0, s-maxage=86400, stale-while-revalidate=86400',
   /** The indexer was unavailable, or the proposal doesn't exist yet */
   retry: 'public, max-age=0, s-maxage=10',
   asset: 'public, max-age=31536000, immutable',
   publicFile: 'public, max-age=3600',
+  /**
+   * Markdown chosen by the `Accept` header. Railway's CDN keys its cache on
+   * the URL only, so this can't be stored there, where browsers could get it.
+   */
+  negotiated: 'private, max-age=0',
 } as const
+
+const FINAL: Status[] = ['executed', 'canceled', 'defeated', 'expired']
+
+function proposalCache(proposal: { status: Status } | null | undefined) {
+  if (!proposal) return CACHE.retry
+  return FINAL.includes(proposal.status) ? CACHE.final : CACHE.page
+}
 
 export function createApp({
   template,
@@ -56,39 +76,90 @@ export function createApp({
     return renderPage(template, { preload, ...options })
   }
 
+  function wantsMarkdown(c: Context) {
+    c.header('Vary', 'Accept')
+    const type = accepts(c, {
+      header: 'Accept',
+      supports: ['text/html', 'text/markdown'],
+      default: 'text/html',
+    })
+    return type === 'text/markdown'
+  }
+
+  /** `body` is `null` for a 404, or `undefined` if the indexer failed */
+  function markdown(
+    c: Context,
+    body: string | null | undefined,
+    cache: string
+  ) {
+    c.header('Cache-Control', cache)
+    c.header('Content-Type', 'text/markdown; charset=utf-8')
+    if (body) return c.body(body)
+    if (body === null) return c.body('Not found\n', 404)
+    return c.body('The indexer is unavailable. Try again shortly.\n', 503)
+  }
+
   app.get('/health', (c) => c.text('ok'))
 
-  app.get('/', async (c) => {
+  app.get('/llms.txt', async (c) => {
     const proposals =
       await fetchIndexer<EnhancedProposalSummary[]>('/proposals')
+    return markdown(
+      c,
+      proposals && homeMarkdown(proposals),
+      proposals ? CACHE.page : CACHE.retry
+    )
+  })
+
+  app.get('/', async (c) => {
+    const negotiated = wantsMarkdown(c)
+    const proposals =
+      await fetchIndexer<EnhancedProposalSummary[]>('/proposals')
+    if (negotiated)
+      return markdown(c, proposals && homeMarkdown(proposals), CACHE.negotiated)
 
     c.header('Cache-Control', proposals ? CACHE.page : CACHE.retry)
     return c.html(
       page(
-        { content: proposals ? renderHomeContent(proposals) : '' },
+        {
+          content: proposals ? renderHomeContent(proposals) : '',
+          markdownUrl: '/llms.txt',
+        },
         '/proposals'
       )
     )
   })
 
   app.get('/proposal/:id', async (c) => {
-    const path = `/proposals/${c.req.param('id')}`
-    const proposal = /^\d{1,78}$/.test(c.req.param('id'))
-      ? await fetchIndexer<EnhancedProposal>(path)
+    const id = c.req.param('id').replace(/\.md$/, '')
+    const mdUrl = id !== c.req.param('id')
+    const negotiated = !mdUrl && wantsMarkdown(c)
+    const path = `/proposals/${id}`
+    const proposal = /^\d{1,78}$/.test(id)
+      ? await fetchIndexer<EnhancedProposalWithVotes>(path)
       : null
+    if (mdUrl || negotiated) {
+      const json = new URL(path, publicIndexerUrl).toString()
+      return markdown(
+        c,
+        proposal && proposalMarkdown(proposal, json),
+        negotiated ? CACHE.negotiated : proposalCache(proposal)
+      )
+    }
 
     if (proposal === null) {
       c.header('Cache-Control', CACHE.retry)
       return c.html(page({ noindex: true }), 404)
     }
 
-    c.header('Cache-Control', proposal ? CACHE.page : CACHE.retry)
+    c.header('Cache-Control', proposalCache(proposal))
     return c.html(
       page(
         {
           proposalTitle: proposal?.title,
           description: proposal && summarize(proposal.description),
           content: proposal ? renderProposalContent(proposal) : '',
+          markdownUrl: `/proposal/${id}.md`,
         },
         path
       )
