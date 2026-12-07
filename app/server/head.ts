@@ -15,6 +15,8 @@ export type PageOptions = {
   preload?: string[]
   /** HTML for `#root`, which the app replaces */
   content?: string
+  /** The page as markdown, for agents */
+  markdownUrl?: string
 }
 
 /** Fills in the built index.html for one page */
@@ -26,6 +28,7 @@ export function renderPage(
     noindex,
     preload = [],
     content = '',
+    markdownUrl,
   }: PageOptions = {}
 ) {
   const title = proposalTitle
@@ -42,6 +45,8 @@ export function renderPage(
     meta('property', 'og:description', description),
     meta('property', 'og:image', OG_IMAGE),
     meta('name', 'twitter:card', 'summary_large_image'),
+    markdownUrl &&
+      `<link rel="alternate" type="text/markdown" href="${escapeHtml(markdownUrl)}" />`,
     ...preload.map(
       (url) =>
         `<link rel="preload" href="${escapeHtml(url)}" as="fetch" crossorigin="anonymous" />`
