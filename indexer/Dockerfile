@@ -3,7 +3,7 @@ FROM oven/bun:1.4-slim AS bun
 
 FROM node:22-slim
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-RUN npm install -g pnpm@10.15.1
+RUN npm install -g pnpm@12.26.0
 
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

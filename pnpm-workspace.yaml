@@ -1,3 +1,8 @@
 packages:
   - 'app'
   - 'indexer'
+
+overrides:
+  ws: 8.23.0
+  postcss: 8.5.28
+  minimatch@9: 9.0.9
