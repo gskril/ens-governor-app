@@ -7,7 +7,8 @@ overrides:
   postcss: 8.5.28
   minimatch@9: 9.0.9
 
-# Optional WebSocket native accelerators; use the JavaScript fallback.
+# Optional native accelerators; use the JavaScript fallbacks.
 allowBuilds:
   bufferutil: false
+  keccak: false
   utf-8-validate: false
