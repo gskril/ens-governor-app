@@ -1,6 +1,6 @@
 # Build from the repository root: docker build -f app/Dockerfile .
 FROM node:22-slim AS build
-RUN npm install -g pnpm@10.15.1
+RUN npm install -g pnpm@12.26.0
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY app/package.json app/

@@ -3,14 +3,7 @@
   "private": true,
   "engines": {
     "node": "22.x",
-    "pnpm": ">=10"
+    "pnpm": ">=12.26.0"
   },
-  "packageManager": "pnpm@10.15.1",
-  "pnpm": {
-    "overrides": {
-      "ws": "8.23.0",
-      "postcss": "8.5.28",
-      "minimatch@9": "9.0.9"
-    }
-  }
+  "packageManager": "pnpm@12.26.0"
 }
