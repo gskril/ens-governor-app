@@ -3,7 +3,7 @@ import { GovernorContract } from 'indexer/contracts'
 import type { EnhancedProposal } from 'indexer/types'
 import { useEffect } from 'react'
 import {
-  useAccount,
+  useConnection,
   useSimulateContract,
   useWaitForTransactionReceipt,
 } from 'wagmi'
@@ -28,7 +28,7 @@ interface Props {
 
 export function ProposalActionButton({ proposal, action }: Props) {
   const queryClient = useQueryClient()
-  const { address } = useAccount()
+  const { address } = useConnection()
   const isWrongChain = useIsWrongChain()
   const { openWalletModal } = useWalletModal()
   const tx = useEstimatedWriteContract()

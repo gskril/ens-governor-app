@@ -1,5 +1,5 @@
 import { AlertTriangle } from 'lucide-react'
-import { useAccount, useDisconnect, useEnsName } from 'wagmi'
+import { useConnection, useDisconnect, useEnsName } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
 
 import { ConnectWalletButton } from '@/components/ConnectButtons'
@@ -18,9 +18,9 @@ import { cn, nameWithFallback } from '@/lib/utils'
 
 export function ConnectButton() {
   const { openWalletModal } = useWalletModal()
-  const { disconnect } = useDisconnect()
+  const { mutate: disconnect } = useDisconnect()
 
-  const { address, status } = useAccount()
+  const { address, status } = useConnection()
   const isWrongChain = useIsWrongChain()
   const { data: ensName } = useEnsName({ address, chainId: mainnet.id })
 

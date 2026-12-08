@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
+import { useConnect, useConnection, useDisconnect, useSwitchChain } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
 
 import { Button } from '@/components/ui/button'
@@ -40,7 +40,7 @@ export function useWalletModal() {
 
 /** Whether the connected wallet is on a chain the app doesn't support */
 export function useIsWrongChain() {
-  const { isConnected, chainId } = useAccount()
+  const { isConnected, chainId } = useConnection()
   return isConnected && chainId !== mainnet.id
 }
 
@@ -68,7 +68,7 @@ function WalletModal({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { isConnected } = useAccount()
+  const { isConnected } = useConnection()
   const isWrongChain = useIsWrongChain()
 
   // Nothing left to do once the wallet is connected to the right chain
@@ -108,7 +108,7 @@ function ConnectWallet({ onClose }: { onClose: () => void }) {
     if (option.kind === 'walletconnect') onClose()
     // No chainId: rejecting the network switch would fail the whole connection.
     // A wallet on the wrong network gets the switcher in this modal instead.
-    connect.connect({ connector: option.connector })
+    connect.mutate({ connector: option.connector })
   }
 
   const hasBrowserWallet = options.some((option) => option.kind === 'browser')
@@ -225,7 +225,7 @@ function WalletIcon({ option }: { option: WalletOption }) {
 
 function SwitchNetwork({ onClose }: { onClose: () => void }) {
   const switchChain = useSwitchChain()
-  const { disconnect } = useDisconnect()
+  const { mutate: disconnect } = useDisconnect()
 
   useEffect(() => () => switchChain.reset(), [])
 
@@ -246,7 +246,7 @@ function SwitchNetwork({ onClose }: { onClose: () => void }) {
           variant="primary"
           className="font-bold"
           isLoading={switchChain.isPending}
-          onClick={() => switchChain.switchChain({ chainId: mainnet.id })}
+          onClick={() => switchChain.mutate({ chainId: mainnet.id })}
         >
           {switchChain.isPending ? 'Confirm in wallet' : 'Switch to Ethereum'}
         </Button>
