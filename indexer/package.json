@@ -12,7 +12,7 @@
     "@gregskril/evm-indexer": "https://pkg.pr.new/gskril/evm-indexer/@gregskril/evm-indexer@4a3d9cd",
     "hono": "4.13.16",
     "marked": "^15.0.3",
-    "viem": "^2.55.19"
+    "viem": "^2.58.10"
   },
   "devDependencies": {
     "@trivago/prettier-plugin-sort-imports": "^5.2.0",

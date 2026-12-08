@@ -4,7 +4,7 @@ import type { EnhancedProposalSummary } from 'indexer/types'
 import { RefreshCw } from 'lucide-react'
 import { useEffect } from 'react'
 import {
-  useAccount,
+  useConnection,
   useReadContracts,
   useWaitForTransactionReceipt,
 } from 'wagmi'
@@ -41,7 +41,7 @@ type Props = {
 
 export function VoteButton({ proposal }: Props) {
   const queryClient = useQueryClient()
-  const { address, status } = useAccount()
+  const { address, status } = useConnection()
   const isWrongChain = useIsWrongChain()
   const { openWalletModal } = useWalletModal()
   const tx = useEstimatedWriteContract()

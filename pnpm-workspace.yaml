@@ -2,12 +2,10 @@ packages:
   - 'app'
   - 'indexer'
 
-overrides:
-  ws: 8.23.0
-  postcss: 8.5.28
-
-# Optional native accelerators; use the JavaScript fallbacks.
+# Optional native accelerators; use the JavaScript fallbacks. @reown/appkit's
+# postinstall is only a version check.
 allowBuilds:
+  '@reown/appkit': false
   bufferutil: false
   keccak: false
   utf-8-validate: false

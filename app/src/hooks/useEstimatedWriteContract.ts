@@ -5,7 +5,7 @@ import type {
   EstimateContractGasParameters,
   PublicClient,
 } from 'viem'
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi'
+import { useConnection, usePublicClient, useWriteContract } from 'wagmi'
 import { mainnet } from 'wagmi/chains'
 
 type EstimatedWriteContractParameters = {
@@ -53,9 +53,9 @@ async function estimateGasParameters(
 // Drop-in alternative to `useWriteContract` that estimates gas before writing.
 // `isPending` covers both the estimation and the wallet confirmation.
 export function useEstimatedWriteContract() {
-  const { address } = useAccount()
+  const { address } = useConnection()
   const publicClient = usePublicClient({ chainId: mainnet.id })
-  const { writeContractAsync } = useWriteContract()
+  const { mutateAsync: writeContractAsync } = useWriteContract()
 
   const mutation = useMutation({
     mutationFn: async (params: EstimatedWriteContractParameters) => {

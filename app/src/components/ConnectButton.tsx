@@ -1,6 +1,5 @@
 import { AlertTriangle } from 'lucide-react'
-import { useAccount, useDisconnect, useEnsName } from 'wagmi'
-import { mainnet } from 'wagmi/chains'
+import { useConnection, useDisconnect } from 'wagmi'
 
 import { ConnectWalletButton } from '@/components/ConnectButtons'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -14,15 +13,16 @@ import {
   useIsWrongChain,
   useWalletModal,
 } from '@/components/wallet/WalletModal'
+import { usePrimaryName } from '@/lib/ens'
 import { cn, nameWithFallback } from '@/lib/utils'
 
 export function ConnectButton() {
   const { openWalletModal } = useWalletModal()
-  const { disconnect } = useDisconnect()
+  const { mutate: disconnect } = useDisconnect()
 
-  const { address, status } = useAccount()
+  const { address, status } = useConnection()
   const isWrongChain = useIsWrongChain()
-  const { data: ensName } = useEnsName({ address, chainId: mainnet.id })
+  const { name: ensName, avatar } = usePrimaryName(address)
 
   // Restoring the last session on page load
   if (status === 'reconnecting') {
@@ -52,11 +52,7 @@ export function ConnectButton() {
           )}
         >
           <img
-            src={
-              ensName
-                ? `https://ens-api.gregskril.com/avatar/${ensName}?width=64`
-                : '/img/fallback-avatar.svg'
-            }
+            src={avatar ?? '/img/fallback-avatar.svg'}
             alt={nameWithFallback(ensName, address)}
             className="size-8 rounded-full object-cover"
           />
