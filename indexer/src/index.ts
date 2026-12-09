@@ -14,4 +14,10 @@ process.on('SIGTERM', () => {
   void indexer.close().finally(() => process.exit(0))
 })
 
-await indexer.start()
+// Exit on fatal errors (no usable RPC, RPC outage, deep reorg, lost lease) so Railway restarts the service.
+const die = (e: Error) => {
+  console.error(`indexer failed: ${e.message}`)
+  process.exit(1)
+}
+indexer.done.catch(die)
+await indexer.start().catch(die)
