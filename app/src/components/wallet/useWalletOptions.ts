@@ -43,7 +43,6 @@ export function useWalletOptions(): WalletOption[] {
     if (
       generic &&
       discovered.length === 0 &&
-      typeof window !== 'undefined' &&
       // wagmi 3 no longer declares `window.ethereum` globally
       (window as { ethereum?: unknown }).ethereum
     ) {

@@ -173,7 +173,6 @@ export function VoteButton({ proposal }: Props) {
             </DialogDescription>
           </DialogHeader>
 
-          {/* Select choice */}
           <div className="space-y-4">
             <RadioGroup defaultValue="1" name="choice" disabled={!!tx.data}>
               <div className="flex items-center space-x-2">
