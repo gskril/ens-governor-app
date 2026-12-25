@@ -10,7 +10,6 @@ export type Status =
   | 'succeeded'
   | 'queued'
   | 'executed'
-  | 'expired'
 
 /** JSON responses carry bigints as strings. */
 export type ReplaceBigInts<T> = T extends bigint
