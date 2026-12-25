@@ -24,13 +24,12 @@ export function useDecodedCalldata({ target, calldata, signature }: Params) {
     // Proposal calldata is immutable, so there's nothing to refetch
     staleTime: Infinity,
     retry: false,
-    queryFn: async () => {
-      return await decodeCall({
+    queryFn: () =>
+      decodeCall({
         target,
         calldata,
         signature,
         client: client as PublicClient,
-      })
-    },
+      }),
   })
 }

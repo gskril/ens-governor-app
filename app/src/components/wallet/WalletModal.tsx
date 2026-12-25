@@ -137,12 +137,6 @@ function ConnectWallet({ onClose }: { onClose: () => void }) {
         ))}
       </ul>
 
-      {options.length === 0 && (
-        <p className="py-4 text-center text-sm text-muted-foreground">
-          No wallets are available.
-        </p>
-      )}
-
       {!hasBrowserWallet && (
         <p className="text-xs text-muted-foreground">
           No browser wallet detected. Install one, or connect a mobile wallet

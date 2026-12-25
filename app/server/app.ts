@@ -40,7 +40,7 @@ export const CACHE = {
   negotiated: 'private, max-age=0',
 } as const
 
-const FINAL: Status[] = ['executed', 'canceled', 'defeated', 'expired']
+const FINAL: Status[] = ['executed', 'canceled', 'defeated']
 
 function proposalCache(proposal: { status: Status } | null | undefined) {
   if (!proposal) return CACHE.retry

@@ -60,14 +60,9 @@ export type DecodedCall = {
   /** The verified contract name, if known */
   contractName?: string
   functionName: string
-  /** e.g. `transfer(address,uint256)` */
-  signature: string
   args: DecodedArg[]
   /** ETH sent alongside the call, for nested calls that carry a value */
   value?: bigint
-  /** Where the ABI used to decode this call came from */
-  abiSource: AbiSource
-  calldata: Hex
 }
 
 type ResolvedContract = {
@@ -302,11 +297,8 @@ export async function decodeCall({
       target,
       contractName: contract?.name,
       functionName: abiFunction.name,
-      signature: formatSignature(abiFunction),
       args: decodedArgs,
       value,
-      abiSource,
-      calldata,
     }
   } catch {
     return null
@@ -426,7 +418,7 @@ async function decodeValue(
     if (calls) return { kind: 'calls', raw: calldata, calls }
   }
 
-  return { kind: 'value', value: formatValue(value) }
+  return { kind: 'value', value: String(value) }
 }
 
 /** Decodes calldata that was passed as a param of another call */
@@ -563,32 +555,6 @@ function parseSignature(signature: string) {
   } catch {
     return null
   }
-}
-
-function formatSignature(abiFunction: AbiFunction) {
-  const params = abiFunction.inputs.map(formatParamType).join(',')
-  return `${abiFunction.name}(${params})`
-}
-
-function formatParamType(param: AbiParameter): string {
-  if ('components' in param && param.components) {
-    const components = param.components.map(formatParamType).join(',')
-    return param.type.replace('tuple', `(${components})`)
-  }
-
-  return param.type
-}
-
-function formatValue(value: unknown): string {
-  if (typeof value === 'string') return value
-  if (typeof value === 'bigint' || typeof value === 'number') {
-    return value.toString()
-  }
-  if (typeof value === 'boolean') return String(value)
-  if (value === undefined || value === null) return ''
-  return JSON.stringify(value, (_, item) =>
-    typeof item === 'bigint' ? item.toString() : item
-  )
 }
 
 /** Etherscan is the closest thing we have to a canonical contract explorer */

@@ -67,7 +67,6 @@ export function ProposalLayout({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <ProposalStatus proposal={summary} />
             <Typography className="text-sm text-zinc-500">
-              {/* Show "ends" or "ended" depending on the time */}
               {Number(summary.endTimestamp) > Date.now() / 1000
                 ? 'Ends'
                 : 'Ended'}{' '}

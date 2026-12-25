@@ -1,8 +1,4 @@
-import {
-  QueryClient,
-  type QueryClient as QueryClientType,
-  queryOptions,
-} from '@tanstack/react-query'
+import { QueryClient, queryOptions } from '@tanstack/react-query'
 import type { EnhancedProposalSummary } from 'indexer/types'
 
 import { fetchProposal, fetchProposals, isIndexerError } from './api'
@@ -31,7 +27,7 @@ export const proposalQuery = (id: string) =>
 
 /** The row of the proposal list for a proposal, if the list has loaded */
 export function getCachedSummary(
-  queryClient: QueryClientType,
+  queryClient: QueryClient,
   id: string
 ): EnhancedProposalSummary | undefined {
   return queryClient
@@ -57,7 +53,7 @@ export function createQueryClient() {
 }
 
 /** Refetch a few times while the indexer and its CDN catch up to a new vote */
-export function refreshProposalSoon(queryClient: QueryClientType, id: string) {
+export function refreshProposalSoon(queryClient: QueryClient, id: string) {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['proposal', id] })
     void queryClient.invalidateQueries({ queryKey: ['proposals'] })

@@ -182,7 +182,7 @@ describe('voting', () => {
     expect(
       await screen.findByRole('button', { name: 'Vote with 1 $ENS' })
     ).toBeInTheDocument()
-  }, 15_000)
+  })
 
   test('a rejected vote can be sent again, and goes through', async () => {
     const { wallet, chain } = renderActiveProposal({

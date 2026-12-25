@@ -5,10 +5,8 @@
     "noUncheckedIndexedAccess": true,
 
     // Interop constraints
-    "verbatimModuleSyntax": false,
     "esModuleInterop": true,
     "isolatedModules": true,
-    "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
 
     // Language and environment
@@ -22,6 +20,5 @@
     // Skip type checking for node modules
     "skipLibCheck": true
   },
-  "include": ["./src/**/*.ts", "./contracts/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": ["./src/**/*.ts", "./contracts/**/*.ts"]
 }

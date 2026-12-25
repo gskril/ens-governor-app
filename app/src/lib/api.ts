@@ -20,8 +20,7 @@ export type IndexerErrorKind =
 export class IndexerError extends Error {
   constructor(
     readonly kind: IndexerErrorKind,
-    message: string,
-    readonly status?: number
+    message: string
   ) {
     super(message)
     this.name = 'IndexerError'
@@ -65,19 +64,18 @@ async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
   }
 
   if (response.status === 503) {
-    throw new IndexerError('syncing', 'The indexer is syncing', 503)
+    throw new IndexerError('syncing', 'The indexer is syncing')
   }
 
   // The indexer responds 400 to ids that aren't numbers
   if (response.status === 404 || response.status === 400) {
-    throw new IndexerError('not-found', 'Not found', response.status)
+    throw new IndexerError('not-found', 'Not found')
   }
 
   if (!response.ok) {
     throw new IndexerError(
       'server',
-      `The indexer responded with ${response.status}`,
-      response.status
+      `The indexer responded with ${response.status}`
     )
   }
 
