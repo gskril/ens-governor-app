@@ -4,9 +4,7 @@ import remarkGfm from 'remark-gfm'
 import {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -58,11 +56,9 @@ const components: Components = {
   li: ({ children }) => <li className="break-words">{children}</li>,
   thead: ({ children }) => <TableHeader>{children}</TableHeader>,
   tbody: ({ children }) => <TableBody>{children}</TableBody>,
-  tfoot: ({ children }) => <TableFooter>{children}</TableFooter>,
   tr: ({ children }) => <TableRow>{children}</TableRow>,
   th: ({ children }) => <TableHead>{children}</TableHead>,
   td: ({ children }) => <TableCell>{children}</TableCell>,
-  caption: ({ children }) => <TableCaption>{children}</TableCaption>,
   hr: () => <hr className="my-6" />,
   code: ({ children }) => (
     <code className="rounded bg-muted px-1 py-0.5">{children}</code>
